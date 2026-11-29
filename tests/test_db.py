@@ -1,4 +1,5 @@
 from alembic import command
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect
 
@@ -43,11 +44,13 @@ def test_migrations_can_be_undone_and_reapplied(alembic_cfg, migrated_db):
     assert table_names(migrated_db) >= EXPECTED_TABLES
 
 
-def test_health_db_reports_schema_revision(migrated_db, monkeypatch):
+def test_health_db_reports_schema_revision(alembic_cfg, migrated_db, monkeypatch):
     monkeypatch.delenv("APP_API_KEY", raising=False)
+    # The newest migration, read from migrations/versions, so a new migration doesn't break this test.
+    head = ScriptDirectory.from_config(alembic_cfg).get_current_head()
     response = client.get("/health/db")
     assert response.status_code == 200
-    assert response.json() == {"database": "ok", "schema_revision": "0004"}
+    assert response.json() == {"database": "ok", "schema_revision": head}
 
 
 # ---------- no database needed ----------
