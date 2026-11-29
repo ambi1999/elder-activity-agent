@@ -174,7 +174,7 @@ def parse_summary(item: object, accepted: Collection[str]) -> MinuteSummary | No
     largest = _number(item.get("max"), minimum=0)
     if smallest > largest:
         raise InvalidItem("min is larger than max")
-    return MinuteSummary(sensor, at, count, total, largest)
+    return MinuteSummary(sensor, at, count, total, smallest, largest)
 
 
 def to_batch(envelope: BatchEnvelope, accepted: Collection[str]) -> Batch:

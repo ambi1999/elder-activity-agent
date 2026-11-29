@@ -118,8 +118,8 @@ def test_summaries_become_minute_summaries():
     ]
     batch = to_batch(BatchEnvelope.model_validate(envelope(summaries=items)), ALL)
     assert batch.summaries == [
-        MinuteSummary("light_lux", batch.summaries[0].minute, 60, 600.0, 20.0),
-        MinuteSummary("motion", batch.summaries[1].minute, 30, 3.0, 0.4),
+        MinuteSummary("light_lux", batch.summaries[0].minute, 60, 600.0, 5.0, 20.0),
+        MinuteSummary("motion", batch.summaries[1].minute, 30, 3.0, 0.0, 0.4),
     ]
     assert batch.summaries[0].minute.second == 0
 

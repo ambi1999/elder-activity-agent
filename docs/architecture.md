@@ -147,7 +147,12 @@ erDiagram
         timestamptz minute PK
         float light_sum
         int light_samples
+        float light_min
         float light_max
+        float motion_sum
+        int motion_samples
+        float motion_min
+        float motion_max
         real battery_level
         bool battery_charging
         timestamptz battery_at
@@ -155,7 +160,7 @@ erDiagram
     }
 ```
 
-All timestamps are stored in UTC; each device's timezone is used when showing data.
+All timestamps are stored in UTC; each device's timezone is used when showing data. What every column holds is in the generated [data dictionary](data-dictionary.md).
 
 ## 6. Delivery pipeline
 
@@ -239,7 +244,7 @@ flowchart TB
     gemini["Gemini API"]
     email["Email API"]
     tg["Telegram Bot API"]
-    sched["GitHub Actions schedule<br/>(every 5 minutes)"]
+    sched["cron-job.org every 5 minutes<br/>(GitHub Actions hourly as backup)"]
 
     logger -- "HTTPS POST /v1/readings<br/>Bearer device token" --> api
     browser -- "HTTPS, session cookie,<br/>HTML + HTMX" --> api

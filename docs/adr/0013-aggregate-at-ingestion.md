@@ -20,6 +20,8 @@ Store one `minute_summary` row per phone per minute (light sum, count and maximu
 | Store raw, aggregate later in batch jobs | Flexible | Needs storage and a scheduler that the free tier lacks |
 | Calculate step differences on arrival | Simpler queries | Breaks when batches arrive out of order |
 
+*Update 2026-11-29:* each minute also keeps its smallest light and motion values (`light_min`, `motion_min`, migration 0005), merged with `LEAST` like the maximum with `GREATEST`. Phones already sent them; Phase 2 needs them to tell "lights switched on" from "lights already on". Every column's meaning is in the [data dictionary](../data-dictionary.md).
+
 ## Consequences
 
 The summary design must be compatible with the native app sending pre-computed minute summaries. Idempotency lets clients retry safely.

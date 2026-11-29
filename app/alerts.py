@@ -440,6 +440,10 @@ def check_person(
     return counts
 
 
+# Any fixed number, the same in every process: the key of the lock that lets one check run at a time.
+CHECK_LOCK_KEY = 2_026_112_901
+
+
 def check_all(
     engine: Engine,
     now: datetime,
@@ -449,22 +453,34 @@ def check_all(
 ) -> dict[str, int]:
     """Check everyone with an active phone, each in their own transaction.
 
+    Two schedulers call the check (ADR 0031), so two runs can overlap. A
+    Postgres advisory lock lets only one run at a time: a run that finds the
+    lock taken does nothing and reports "skipped", and the next run catches up.
+
     Returns:
-        Totals: people checked, alerts opened and resolved, messages sent, and
-        people whose check failed (logged, retried at the next run).
+        Totals: people checked, alerts opened and resolved, messages sent,
+        people whose check failed (logged, retried at the next run), and
+        skipped (1 if another check was already running).
     """
-    totals = {"people": 0, "opened": 0, "resolved": 0, "sent": 0, "failed": 0}
-    with engine.connect() as conn:
-        people = people_to_check(conn)
-    for person in people:
-        totals["people"] += 1
-        try:
-            with engine.begin() as conn:
-                for key, value in check_person(conn, person, now, settings, notifiers, explainer).items():
-                    totals[key] += value
-        except Exception:
-            log.exception("Alert check failed for person %s", str(person.id)[:8])
-            totals["failed"] += 1
+    totals = {"people": 0, "opened": 0, "resolved": 0, "sent": 0, "failed": 0, "skipped": 0}
+    with engine.connect() as lock_conn:
+        # A transaction-level lock: it's released when this connection's transaction
+        # ends, which always happens on leaving this block, even if the run fails.
+        # (A session-level lock could stay held on a pooled connection.)
+        if not lock_conn.execute(text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": CHECK_LOCK_KEY}).scalar():
+            log.info("Alert check skipped: another check is running")
+            totals["skipped"] = 1
+            return totals
+        for person in people_to_check(lock_conn):
+            totals["people"] += 1
+            try:
+                with engine.begin() as conn:
+                    for key, value in check_person(conn, person, now, settings, notifiers, explainer).items():
+                        totals[key] += value
+            except Exception:
+                log.exception("Alert check failed for person %s", str(person.id)[:8])
+                totals["failed"] += 1
+        lock_conn.rollback()  # ends the transaction (it changed nothing), releasing the lock
     return totals
 
 

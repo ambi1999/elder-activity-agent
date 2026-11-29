@@ -31,6 +31,6 @@ def test_sensor_logger_drops_readings_far_older_than_their_batch():
 
 def test_events_and_summaries_are_filtered_by_their_time():
     event = Event("screen", NOW + timedelta(hours=1), "on")
-    summary = MinuteSummary("motion", NOW - timedelta(days=9), 1, 1.0, 1.0)
+    summary = MinuteSummary("motion", NOW - timedelta(days=9), 1, 1.0, 1.0, 1.0)
     assert filter_plausible([event], NOW, V1_RULES) == ([], 1)
     assert filter_plausible([summary], NOW, V1_RULES) == ([], 1)

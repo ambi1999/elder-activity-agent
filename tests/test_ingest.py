@@ -95,7 +95,7 @@ def test_valid_batch_is_saved(migrated_db):
 
     [row] = minute_rows(migrated_db, device.id)
     assert row["minute"] == T0
-    assert (row["light_sum"], row["light_samples"], row["light_max"]) == (30, 2, 20)
+    assert (row["light_sum"], row["light_samples"], row["light_min"], row["light_max"]) == (30, 2, 10, 20)
     assert row["battery_level"] == pytest.approx(0.8)
     assert row["battery_charging"] is False
     assert row["readings"] == 4
@@ -129,7 +129,7 @@ def test_batch_order_does_not_change_the_result(migrated_db):
     first, second = minute_rows(migrated_db, in_order.id), minute_rows(migrated_db, reversed_order.id)
     assert first == second
     [row] = first
-    assert (row["light_sum"], row["light_samples"], row["light_max"]) == (60, 3, 30)
+    assert (row["light_sum"], row["light_samples"], row["light_min"], row["light_max"]) == (60, 3, 10, 30)
     assert row["battery_level"] == pytest.approx(0.4)  # the newest battery reading wins
     assert row["battery_charging"] is True
 
