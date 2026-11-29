@@ -1,10 +1,12 @@
-# Runs the alert check every 5 minutes (ADR 0026).
+# Backup for the alert check, and a "Run workflow" button (ADR 0026, ADR 0031).
 #
-# The service has no background worker on Render's free plan, so this schedule
-# calls POST /jobs/check-alerts, which also wakes the service if it is asleep.
-# GitHub runs schedules on a best-effort basis: runs can be several minutes
-# late, and GitHub pauses schedules in repositories with no activity for 60
-# days. Accepted while testing; a real scheduler replaces this before real users.
+# The main scheduler is cron-job.org, which calls POST /jobs/check-alerts every
+# 5 minutes. GitHub's schedule turned out to be far too unreliable for that: on
+# 24-25 November 2026 it ran 4 times in 27 hours instead of every 5 minutes.
+# Until cron-job.org is set up, this keeps asking GitHub for every 5 minutes
+# (best effort). Once cron-job.org runs, change the schedule below to hourly,
+# "17 * * * *", as a safety net only. Overlapping runs are harmless: the check
+# runs one at a time.
 #
 # Needs repository secrets RENDER_SERVICE_URL (already used by deploy) and
 # JOBS_TOKEN (the same value as JOBS_TOKEN on Render).
@@ -12,7 +14,7 @@ name: check-alerts
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/5 * * * *" # change to "17 * * * *" (hourly backup) once cron-job.org is set up
   workflow_dispatch: # "Run workflow" button, for trying it by hand
 
 permissions: {} # needs no access to the repository

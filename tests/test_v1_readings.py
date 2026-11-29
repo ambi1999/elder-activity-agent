@@ -1,7 +1,7 @@
 """End-to-end POST /v1/readings tests against a real Postgres database (ADR 0023, story C2b-1).
 
 Verifies: EA-FR-ING-001, EA-FR-ING-002, EA-FR-ING-003, EA-FR-ING-004, EA-FR-ING-005, EA-FR-ING-006,
-    EA-FR-ING-007, EA-FR-ING-008, EA-FR-ING-009, EA-NFR-REL-001, EA-NFR-SEC-004
+    EA-FR-ING-007, EA-FR-ING-008, EA-FR-ING-009, EA-FR-ING-011, EA-NFR-REL-001, EA-NFR-SEC-004
 """
 
 import json
@@ -131,10 +131,44 @@ def test_every_accepted_sensor_is_stored(migrated_db):
     ]
     [minute] = rows(migrated_db, "SELECT * FROM minute_summary WHERE device_id = :d", d=device.id)
     assert minute["minute"] == T0
-    assert (minute["light_sum"], minute["light_samples"], minute["light_max"]) == (50, 5, 20)
-    assert (minute["motion_sum"], minute["motion_samples"], minute["motion_max"]) == (1.5, 1, 1.5)
+    # The reading (10 lux) and the summary (min 5, max 20) merge into one minute.
+    assert (minute["light_sum"], minute["light_samples"], minute["light_min"], minute["light_max"]) == (50, 5, 5, 20)
+    motion = (minute["motion_sum"], minute["motion_samples"], minute["motion_min"], minute["motion_max"])
+    assert motion == (1.5, 1, 1.5, 1.5)
     assert minute["battery_level"] == pytest.approx(0.8)
     assert minute["battery_charging"] is True
+
+
+def test_a_minute_in_two_batches_keeps_its_lowest_and_highest_in_any_order(migrated_db):
+    # The guide's example: 4 dark readings, then 1 after the light went on.
+    dark = {"sensor": "light_lux", "minute": ms(0), "count": 4, "sum": 40.0, "min": 10, "max": 10}
+    bright = {"sensor": "light_lux", "minute": ms(0), "count": 1, "sum": 1000.0, "min": 1000, "max": 1000}
+    first = batch(summaries=[dark], seq=0)
+    second = batch(summaries=[bright], seq=1)
+
+    results = []
+    for order in ((first, second), (second, first)):
+        device, token = register(migrated_db)
+        for body in order:
+            assert post(token, body).status_code == 200
+        [minute] = rows(
+            migrated_db,
+            "SELECT light_sum, light_samples, light_min, light_max FROM minute_summary WHERE device_id = :d",
+            d=device.id,
+        )
+        results.append(minute)
+
+    expected = {"light_sum": 1040, "light_samples": 5, "light_min": 10, "light_max": 1000}
+    assert results == [expected, expected]
+    # The average is exact: 1040 / 5 = 208, not the average of the averages (505).
+    assert expected["light_sum"] / expected["light_samples"] == 208
+
+
+def test_a_minute_with_only_a_battery_reading_has_no_light_minimum(migrated_db):
+    device, token = register(migrated_db)
+    post(token, batch([{"sensor": "battery", "t": ms(0), "level": 0.5, "charging": False}]))
+    [minute] = rows(migrated_db, "SELECT light_min, motion_min FROM minute_summary WHERE device_id = :d", d=device.id)
+    assert minute == {"light_min": None, "motion_min": None}
 
 
 def test_location_is_never_stored(migrated_db):

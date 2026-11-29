@@ -106,7 +106,9 @@ The rules decide, the LLM only explains ([ADR 0026](docs/adr/0026-rules-decide-l
 
 Each alert goes to the household's confirmed contacts by Telegram (with an "I'm checking" button) or email (with an "I'm checking" link), respecting each contact's quiet hours. It repeats every `resend_after_minutes` (default 60, at most `max_resends` times) until someone acknowledges it, and an "All clear" follows when activity resumes. The explanation comes from Gemini when it answers within `llm_timeout_seconds`, otherwise from a fixed template. Defaults are in `config/settings.toml` under `[alerts]`.
 
-A GitHub Actions schedule (`.github/workflows/check-alerts.yml`) calls `POST /jobs/check-alerts` every 5 minutes.
+**The check runs every 5 minutes** from [cron-job.org](https://cron-job.org), a free scheduler, which also keeps the free Render service awake. A GitHub Actions workflow (`.github/workflows/check-alerts.yml`) runs it hourly as a backup and has a **Run workflow** button. *Until cron-job.org is set up, the workflow still asks GitHub for every 5 minutes, which GitHub runs only now and then.* Only one check runs at a time, so overlapping calls are harmless ([ADR 0031](docs/adr/0031-external-scheduler-for-alert-checks.md)).
+
+Setting up cron-job.org (once): **Create cronjob** with URL `https://<your service>/jobs/check-alerts`, every 5 minutes; under **Advanced**, request method `POST`, a header `Authorization` with the value `Bearer ` followed by `JOBS_TOKEN`, and the longest timeout. **Test run** should answer 200. Turn on its failure emails.
 
 **Contacts and settings from the command line** (the same as the web app's pages):
 
@@ -127,7 +129,7 @@ uv run --env-file .env python scripts/simulate_phone.py quiet --hours 5    # act
 uv run --env-file .env python scripts/simulate_phone.py active             # activity now: the alert clears
 ```
 
-The next check (within 5 minutes, or press **Run workflow** on the `check-alerts` workflow) sends the alert. Outside the person's waking hours there is no inactivity alert; for a test at night, set `--waking 00:00-23:59` with `alert-settings`.
+The next check (within 5 minutes, or press **Run workflow** on the `check-alerts` workflow, or **Test run** on cron-job.org) sends the alert. Outside the person's waking hours there is no inactivity alert; for a test at night, set `--waking 00:00-23:59` with `alert-settings`.
 
 Without `TELEGRAM_BOT_TOKEN` or `RESEND_API_KEY`, messages are written to the log instead of sent ("logged only"), so everything works before the accounts exist.
 

@@ -199,21 +199,24 @@ def _insert_events(conn: Connection, device_id: uuid.UUID, events: list[Event]) 
 
 _UPSERT_MINUTE = text("""
     INSERT INTO minute_summary (
-        device_id, minute, light_sum, light_samples, light_max,
-        motion_sum, motion_samples, motion_max,
+        device_id, minute, light_sum, light_samples, light_min, light_max,
+        motion_sum, motion_samples, motion_min, motion_max,
         battery_level, battery_charging, battery_at, readings, updated_at
     )
     VALUES (
-        :device_id, :minute, :light_sum, :light_samples, :light_max,
-        :motion_sum, :motion_samples, :motion_max,
+        :device_id, :minute, :light_sum, :light_samples, :light_min, :light_max,
+        :motion_sum, :motion_samples, :motion_min, :motion_max,
         :battery_level, :battery_charging, :battery_at, :readings, now()
     )
     ON CONFLICT (device_id, minute) DO UPDATE SET
         light_sum      = minute_summary.light_sum + EXCLUDED.light_sum,
         light_samples  = minute_summary.light_samples + EXCLUDED.light_samples,
+        -- LEAST and GREATEST skip NULLs, so a minute with no samples yet takes the new value.
+        light_min      = LEAST(minute_summary.light_min, EXCLUDED.light_min),
         light_max      = GREATEST(minute_summary.light_max, EXCLUDED.light_max),
         motion_sum     = minute_summary.motion_sum + EXCLUDED.motion_sum,
         motion_samples = minute_summary.motion_samples + EXCLUDED.motion_samples,
+        motion_min     = LEAST(minute_summary.motion_min, EXCLUDED.motion_min),
         motion_max     = GREATEST(minute_summary.motion_max, EXCLUDED.motion_max),
         -- Keep whichever battery reading is newest, whatever order batches arrive in.
         battery_level = CASE WHEN EXCLUDED.battery_at > minute_summary.battery_at
@@ -234,9 +237,11 @@ def _empty_minute() -> dict[str, Any]:
     return {
         "light_sum": 0.0,
         "light_samples": 0,
+        "light_min": None,
         "light_max": None,
         "motion_sum": 0.0,
         "motion_samples": 0,
+        "motion_min": None,
         "motion_max": None,
         "battery_level": None,
         "battery_charging": None,
@@ -245,12 +250,17 @@ def _empty_minute() -> dict[str, Any]:
     }
 
 
-def _add(row: dict[str, Any], prefix: str, count: int, total: float, maximum: float) -> None:
-    """Add samples of light or motion to one minute's row."""
+def _add(row: dict[str, Any], prefix: str, count: int, total: float, minimum: float, maximum: float) -> None:
+    """Add samples of light or motion to one minute's row.
+
+    Totals and counts are added, so the average stays exact however the minute
+    arrives (ADR 0013); the smallest and largest samples are kept the same way.
+    """
     row[f"{prefix}_sum"] += total
     row[f"{prefix}_samples"] += count
-    current = row[f"{prefix}_max"]
-    row[f"{prefix}_max"] = maximum if current is None else max(current, maximum)
+    smallest, largest = row[f"{prefix}_min"], row[f"{prefix}_max"]
+    row[f"{prefix}_min"] = minimum if smallest is None else min(smallest, minimum)
+    row[f"{prefix}_max"] = maximum if largest is None else max(largest, maximum)
     row["readings"] += count
 
 
@@ -262,9 +272,9 @@ def _upsert_minutes(
     for r in readings:
         row = minutes.setdefault(r.at.replace(second=0, microsecond=0), _empty_minute())
         if r.sensor == LIGHT:
-            _add(row, "light", 1, r.value, r.value)
+            _add(row, "light", 1, r.value, r.value, r.value)
         elif r.sensor == MOTION:
-            _add(row, "motion", 1, r.value, r.value)
+            _add(row, "motion", 1, r.value, r.value, r.value)
         elif r.sensor == BATTERY:
             row["readings"] += 1
             if row["battery_at"] is None or r.at > row["battery_at"]:
@@ -275,7 +285,7 @@ def _upsert_minutes(
             row["readings"] += 1  # steps: stored raw, but still counted in the minute
     for s in summaries:
         row = minutes.setdefault(s.minute, _empty_minute())
-        _add(row, "light" if s.sensor == LIGHT else "motion", s.count, s.total, s.maximum)
+        _add(row, "light" if s.sensor == LIGHT else "motion", s.count, s.total, s.minimum, s.maximum)
 
     params = [{"device_id": device_id, "minute": minute, **values} for minute, values in minutes.items()]
     if params:

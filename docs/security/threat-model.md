@@ -75,7 +75,7 @@ Status: ✅ implemented · 🟡 planned · ⚪ accepted risk (see section 5)
 | Replayed batches double-count data | Batch IDs recorded; repeats skipped | ✅ |
 | Cross-site request forgery changes settings or contacts | CSRF token on every form; forms from other sites refused (Origin header); `SameSite=Lax` cookies | ✅ (step D1) |
 | Injected script in the web app | Jinja2 auto-escaping; Content Security Policy allowing only the app's own scripts and styles; no inline scripts or styles; pages can't be framed | ✅ (step D1) |
-| Alert check triggered by strangers | `/jobs/check-alerts` needs `JOBS_TOKEN` (constant-time check); repeated calls are harmless (open alerts aren't resent) | ✅ (step C) |
+| Alert check triggered by strangers | `/jobs/check-alerts` needs `JOBS_TOKEN` (constant-time check); repeated calls are harmless (open alerts aren't resent), and overlapping ones are skipped (advisory lock) | ✅ (step C) |
 | Vulnerable or malicious dependency | Lockfile, Dependabot, `pip-audit` gate before deploy, CodeQL | ✅ (this PR) |
 
 ### Repudiation (denying actions)
@@ -102,6 +102,7 @@ Status: ✅ implemented · 🟡 planned · ⚪ accepted risk (see section 5)
 | Personal data in LLM prompts | Prompts contain summaries only, no names, emails or chat ids (tested) | ✅ (step C) |
 | Over-collection | No GPS, microphone or camera; summaries instead of raw data | ✅ |
 | Data kept forever, or stored overseas | Retention and residency policy | 🟡 (ADR 0022, proposed) |
+| Job token held by a third party (cron-job.org) | The token only starts an alert check, which is harmless to repeat; cron-job.org account with two-factor sign-in; rotate `JOBS_TOKEN` (Render, GitHub secret, cron-job.org) if the service is dropped or breached | ✅ (ADR 0031) |
 
 ### Denial of service
 
@@ -112,6 +113,7 @@ Status: ✅ implemented · 🟡 planned · ⚪ accepted risk (see section 5)
 | Strangers keep the database awake (cost) | `/health` never touches the database; `/health/db` needs the API key | ✅ |
 | Strangers use up Gemini quota | `/chat` needs the API key | ✅ |
 | Sign-in link requests used to flood someone's inbox or our email quota | Rate limits per address (`web.signin_emails_per_hour`) and per network (`web.signin_requests_per_hour_per_ip`) | ✅ (step D1) |
+| Alert checks stop running (late alerts) | cron-job.org every 5 minutes with failure emails; GitHub Actions hourly as a backup; both visible in their run histories | ✅ (ADR 0031) |
 | Alert storms when many phones go silent at once (an outage on our side) | Phone-silent alerts paused when most devices stop at the same time; a single developer alert instead. Not needed at a handful of households | 🟡 (before real users) |
 
 ### Elevation of privilege
@@ -145,7 +147,7 @@ Status: ✅ implemented · 🟡 planned · ⚪ accepted risk (see section 5)
 
 **A phone is lost:** revoke it (web app Devices page, or `register_device.py revoke`), then add the replacement.
 
-**Alerts stop arriving:** check the `check-alerts` workflow's runs in GitHub Actions, then the service log for `check-alerts` lines and `Alert check failed`; a contact who gets nothing may be unconfirmed or in quiet hours (`household.py contacts`).
+**Alerts stop arriving:** check cron-job.org's run history (every 5 minutes, status 200) and the hourly `check-alerts` workflow in GitHub Actions, then the service log for `check-alerts` lines and `Alert check failed`; a contact who gets nothing may be unconfirmed or in quiet hours (`household.py contacts`).
 
 **A family asks for their data to be deleted:** `scripts/household.py delete HOUSEHOLD_ID` removes the household, its people, phones (tokens stop working) and all their readings, events and summaries.
 

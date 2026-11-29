@@ -63,6 +63,7 @@ class MinuteSummary:
         minute: Start of the minute, in UTC.
         count: Number of samples (at least 1).
         total: Sum of the samples.
+        minimum: Smallest sample.
         maximum: Largest sample.
     """
 
@@ -70,6 +71,7 @@ class MinuteSummary:
     minute: datetime
     count: int
     total: float
+    minimum: float
     maximum: float
 
 

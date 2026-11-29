@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document version** | 1.1 |
+| **Document version** | 1.2 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
-| **Date** | 2026-11-24 |
+| **Date** | 2026-11-29 |
 | **Owner** | Ambi |
 | **Structure** | Based on ISO/IEC/IEEE 29148:2018, tailored for an agile project; the same conventions as phone-sensor-logger's SRS |
 
@@ -49,7 +49,7 @@ Out of scope: medical diagnosis or advice, emergency response, location tracking
 ### 1.4 References
 
 - Architecture: [`docs/architecture.md`](../architecture.md) (C4 diagrams, data model, sequences)
-- Decisions: [`docs/adr/`](../adr/README.md), especially ADR 0002 (wellness, not medical), 0011 (per-device tokens), 0020 (rate limits), 0022 (data minimisation), 0023 (protocol v1), 0024 (households and pairing), 0025 (web app), 0026 (rules decide, the LLM explains), 0028 (access by person and care overview), 0030 (billing accounts and payment on the web)
+- Decisions: [`docs/adr/`](../adr/README.md), especially ADR 0002 (wellness, not medical), 0011 (per-device tokens), 0020 (rate limits), 0022 (data minimisation), 0023 (protocol v1), 0024 (households and pairing), 0025 (web app), 0026 (rules decide, the LLM explains), 0028 (access by person and care overview), 0030 (billing accounts and payment on the web), 0031 (external scheduler for alert checks)
 - Stories: [`docs/backlog/working-version.md`](../backlog/working-version.md)
 - Protocol: [`protocol/phone-sensor-logger-v1/v1.md`](../../protocol/phone-sensor-logger-v1/v1.md)
 - Security: [`docs/security/threat-model.md`](../security/threat-model.md)
@@ -77,7 +77,7 @@ flowchart LR
     phone["📱 Phone<br/>phone-sensor-logger"] -- "protocol v1 batches" --> svc
     users["👨‍👩‍👧 Family and nurses<br/>(browser, installable)"] <-- "web app" --> svc
     svc["Elder Activity Agent<br/>FastAPI on Render"] <--> db[("Neon Postgres")]
-    gha["GitHub Actions<br/>every 5 minutes"] -- "check alerts" --> svc
+    gha["cron-job.org every 5 minutes<br/>GitHub Actions hourly backup"] -- "check alerts" --> svc
     svc -- "alerts, sign-in links" --> mail["Resend<br/>email"]
     svc <-- "alerts, buttons" --> tg["Telegram Bot API"]
     svc -- "summaries only" --> llm["Google Gemini<br/>explanations"]
@@ -241,6 +241,14 @@ Priority: Must | Release: W1 | Stories: C2b-1 | Verification: I | Status: Implem
 
 If the database can't store a batch, then the service shall answer 503 so the phone retries later, and shall not answer 200.
 
+#### EA-FR-ING-011 Keep each minute's lowest and highest values
+
+Priority: Should | Release: P2 | Stories: - | Verification: T | Status: Implemented
+
+The service shall store, for light and motion in each minute, the total, the number of samples, and the smallest and largest sample, from both single readings and the phone's minute summaries, so that combining parts of a minute that arrive in different batches, in any order, gives the same row.
+
+*Rationale:* The smallest value tells "lights switched on" from "lights already on", which Phase 2 needs for wake and bed times. Totals and counts, not averages, keep the average exact (ADR 0013).
+
 ### 3.3 Households, people and phones (HH)
 
 #### EA-FR-HH-001 Create a household and person
@@ -327,7 +335,7 @@ stateDiagram-v2
 
 Priority: Must | Release: W1 | Stories: E-1, E-2 | Verification: T | Status: Implemented
 
-When `POST /jobs/check-alerts` is called with the `JOBS_TOKEN` secret, the service shall check every person with an active phone; if the secret is missing or wrong, then it shall answer 401 and check nothing. A scheduler shall call it every 5 minutes.
+When `POST /jobs/check-alerts` is called with the `JOBS_TOKEN` secret, the service shall check every person with an active phone; if the secret is missing or wrong, then it shall answer 401 and check nothing. A scheduler shall call it every 5 minutes (cron-job.org, with GitHub Actions hourly as a backup, ADR 0031). If a check is already running, then a second call shall check nothing and report it as skipped.
 
 #### EA-FR-ALR-002 One alert at a time
 
@@ -918,14 +926,14 @@ The service shall offer nothing of value, such as a discount or a longer trial, 
 
 | Data | Kept | Where defined |
 |---|---|---|
-| Readings and minute summaries | 7 days (deletion job in P5, EA-FR-OPS-006) | `migrations/versions/0001_*`, ADR 0022 |
+| Readings and minute summaries (light and motion: total, count, lowest, highest; latest battery) | 7 days (deletion job in P5, EA-FR-OPS-006) | `migrations/versions/0001_*`, `0005_*`, ADR 0013, ADR 0022 |
 | Households, people, phones (token hashes only) | Until removed | `0002_*`, ADR 0024 |
 | Alerts, deliveries, contacts, alert settings | Until the household is deleted | `0003_*`, ADR 0026 |
 | Users, members, sign-in links and sessions (hashes only) | Until removed; links and sessions until they expire | `0004_*`, ADR 0025 |
 | Billing accounts, subscriptions (Stripe IDs, plan, state; never card details), Stripe event IDs (release B) | Billing records as long as tax law requires; event IDs for `billing.event_days` (30 days) | A later migration, ADR 0030 |
 | Reviews and permissions, with the time each was given (release B) | Until the member deletes the review or their account | A later migration |
 
-Location is never stored (EA-FR-ING-006). The data model diagram is in [architecture section 9.6](../architecture.md#96-target-data-model).
+Location is never stored (EA-FR-ING-006). The data model diagram is in [architecture section 9.6](../architecture.md#96-target-data-model); every table and column is described in the generated [data dictionary](../data-dictionary.md) (EA-NFR-MNT-004).
 
 ## 4. Non-functional requirements
 
@@ -1085,6 +1093,12 @@ Priority: Must | Release: W1 | Stories: - | Verification: I | Status: Implemente
 
 Each significant decision shall be recorded as an Architecture Decision Record.
 
+#### EA-NFR-MNT-004 Described data
+
+Priority: Must | Release: P2 | Stories: - | Verification: T | Status: Implemented
+
+Every table and column shall have a description in the database (`COMMENT ON`, written by the migration that adds it), and [`docs/data-dictionary.md`](../data-dictionary.md) shall be generated from those descriptions; CI shall fail if a description is missing or the page is out of date.
+
 ### 4.7 Cost (CST)
 
 #### EA-NFR-CST-001 Free while testing
@@ -1130,7 +1144,7 @@ Server-rendered pages, designed in [`docs/design.md`](../design.md) and tried as
 | Interface | Direction | Protocol | Authentication |
 |---|---|---|---|
 | `POST /v1/readings` | Phone → service | protocol v1 JSON | Per-phone bearer token |
-| `POST /jobs/check-alerts` | GitHub Actions → service | HTTPS | `JOBS_TOKEN` |
+| `POST /jobs/check-alerts` | cron-job.org (every 5 minutes), GitHub Actions (hourly backup) → service | HTTPS | `JOBS_TOKEN` |
 | `POST /telegram/webhook` | Telegram → service | Bot API updates | `TELEGRAM_WEBHOOK_SECRET` header |
 | `/contacts/confirm/{token}`, `/a/{token}` | Contact's browser → service | HTML pages with a button | One-time token |
 | Resend API | Service → Resend | HTTPS JSON | `RESEND_API_KEY` |
@@ -1166,3 +1180,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 |---|---|---|
 | 1.0 | 2026-11-24 | First version: the working version (W1) as built in steps A to D; Phases 2 to 5 and care teams as Proposed |
 | 1.1 | 2026-11-24 | Billing (3.16) and reviews (3.17) added as Proposed: families pay first (release B), care providers later (release L); billing accounts and Stripe decided in ADR 0030; release B added |
+| 1.2 | 2026-11-29 | Lowest light and motion values kept per minute (EA-FR-ING-011); every table and column described, with a generated data dictionary (EA-NFR-MNT-004); alert check from cron-job.org with GitHub as an hourly backup, one check at a time (EA-FR-ALR-001, ADR 0031) |

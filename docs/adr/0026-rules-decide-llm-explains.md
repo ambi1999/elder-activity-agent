@@ -16,7 +16,7 @@ The point of the system is to tell a family when something looks unusual. An ale
 - **The LLM explains.** When a rule fires, the agent may write a short explanation from per-minute summaries only (never raw readings, names or contact details). If the LLM fails or is slow, a fixed template is sent instead: an alert never waits for or depends on the LLM.
 - **Alert lifecycle**: open, acknowledged (by any member, from the web app or the message), resolved (when activity resumes). An open alert isn't repeated; quiet hours per contact are respected except for a resend after a configurable delay.
 - **Channels**: **email** (a transactional email API on its free tier) and **Telegram** (a bot; a contact links their chat by opening a one-time `t.me/<bot>?start=<code>` link from the web app). SMS later, behind the same `Notifier` interface.
-- **Checked every 5 minutes.** On the free tier there is no background worker, so a GitHub Actions schedule calls a protected `POST /jobs/check-alerts` endpoint (which also wakes the service). GitHub's schedule is best effort and can be late, which is accepted while testing and replaced by a real scheduler before real users.
+- **Checked every 5 minutes.** On the free tier there is no background worker, so a GitHub Actions schedule calls a protected `POST /jobs/check-alerts` endpoint (which also wakes the service). GitHub's schedule is best effort and can be late. *Update 2026-11-29:* it proved far too late (4 runs in 27 hours), so cron-job.org now calls the endpoint every 5 minutes and GitHub only runs it hourly as a backup ([ADR 0031](0031-external-scheduler-for-alert-checks.md)).
 
 ## Alternatives considered
 

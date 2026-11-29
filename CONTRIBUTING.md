@@ -43,6 +43,7 @@ The aim: a reader who doesn't know the code can tell **what each part is for and
   # Compare hashes, not tokens: a leaked database must not be usable to upload.
   ```
   Don't restate the code (`# increment i`).
+- **Tables and columns are described in the database.** A migration that adds a table or column also adds `COMMENT ON TABLE` / `COMMENT ON COLUMN` with what one row is or what the column holds (units, allowed values, when it's empty). Then regenerate the [data dictionary](docs/data-dictionary.md) with `uv run --env-file .env python scripts/make_data_dictionary.py` (needs the test database: `docker compose up -d`). `tests/test_data_dictionary.py` fails if either step is missed.
 - **Settings are documented where they are defined.** Every entry in `config/settings.toml` has a comment with its meaning, unit (also in its name, such as `_minutes`) and allowed range, and the typed settings class enforces that range at startup.
 - **Tests** don't need docstrings; their names describe the behaviour (`test_pending_device_expires_after_configured_minutes`). Add a comment when the setup is unusual.
 - **Templates** (Jinja2) get a comment at the top saying which page or fragment they render and which route uses them.

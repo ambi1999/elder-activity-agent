@@ -1,7 +1,7 @@
 """The alert lifecycle against a real database (ADR 0026, stories E-1 to E-5).
 
 Verifies: EA-FR-ALR-002, EA-FR-ALR-003, EA-FR-ALR-004, EA-FR-ALR-005, EA-FR-ALR-006, EA-FR-ALR-007,
-    EA-FR-ALR-008, EA-FR-ALR-009, EA-FR-CON-003, EA-NFR-REL-001
+    EA-FR-ALR-001, EA-FR-ALR-008, EA-FR-ALR-009, EA-FR-CON-003, EA-NFR-REL-001
 """
 
 from datetime import time, timedelta
@@ -144,7 +144,23 @@ def test_check_all_checks_everyone_with_an_active_phone(migrated_db):
     totals = alerts.check_all(
         migrated_db, NOW, SETTINGS, fakes(), explainer=lambda *a: alerts.explain.Explanation(a[2], "template")
     )
-    assert totals == {"people": 2, "opened": 1, "resolved": 0, "sent": 1, "failed": 0}
+    assert totals == {"people": 2, "opened": 1, "resolved": 0, "sent": 1, "failed": 0, "skipped": 0}
+
+
+def test_a_check_that_overlaps_a_running_one_is_skipped(migrated_db):
+    # Two schedulers call the check; while one run holds the lock, another does nothing.
+    make_family(migrated_db, activity=local(9, 5))
+    with migrated_db.connect() as other_run:
+        assert other_run.execute(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": alerts.CHECK_LOCK_KEY}).scalar()
+        totals = alerts.check_all(migrated_db, NOW, SETTINGS, fakes())
+        assert totals == {"people": 0, "opened": 0, "resolved": 0, "sent": 0, "failed": 0, "skipped": 1}
+        other_run.rollback()  # the other run finishes
+    # Once it's released, the next run checks everyone.
+    assert alerts.check_all(migrated_db, NOW, SETTINGS, fakes(), explainer=template)["opened"] == 1
+
+
+def template(*args):
+    return alerts.explain.Explanation(args[2], "template")
 
 
 def test_one_persons_failure_doesnt_stop_the_others(migrated_db):
