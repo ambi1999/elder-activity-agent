@@ -96,6 +96,7 @@ class AlertSettings(_Section):
     resend_after_minutes: int = Field(ge=15, le=720)
     max_resends: int = Field(ge=0, le=10)
     link_expiry_minutes: int = Field(ge=5, le=1440)
+    llm_explanations: bool
     llm_timeout_seconds: int = Field(ge=2, le=30)
 
     @field_validator("default_waking_to")

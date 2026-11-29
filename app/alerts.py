@@ -355,7 +355,10 @@ def _open_alert(
         battery=snap.battery,
         minutes_since_data=int((now - last).total_seconds() // 60),
     )
-    explanation = explainer(finding, facts, template, settings.alerts.llm_timeout_seconds)
+    if settings.alerts.llm_explanations:
+        explanation = explainer(finding, facts, template, settings.alerts.llm_timeout_seconds)
+    else:  # the AI is off (ADR 0033): nothing about the person leaves for Google
+        explanation = explain.Explanation(template, "template")
     row = conn.execute(
         text("""
             INSERT INTO alerts (person_id, rule, since, explanation, explained_by, opened_at)

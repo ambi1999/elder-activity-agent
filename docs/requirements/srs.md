@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.3 |
+| **Document version** | 1.4 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
 | **Date** | 2026-11-29 |
 | **Owner** | Ambi |
@@ -49,7 +49,7 @@ Out of scope: medical diagnosis or advice, emergency response, location tracking
 ### 1.4 References
 
 - Architecture: [`docs/architecture.md`](../architecture.md) (C4 diagrams, data model, sequences)
-- Decisions: [`docs/adr/`](../adr/README.md), especially ADR 0002 (wellness, not medical), 0011 (per-device tokens), 0020 (rate limits), 0022 (data minimisation), 0023 (protocol v1), 0024 (households and pairing), 0025 (web app), 0026 (rules decide, the LLM explains), 0028 (access by person and care overview), 0030 (billing accounts and payment on the web), 0031 (external scheduler for alert checks), 0032 (paid pilot billed by hand)
+- Decisions: [`docs/adr/`](../adr/README.md), especially ADR 0002 (wellness, not medical), 0011 (per-device tokens), 0020 (rate limits), 0022 (data minimisation), 0023 (protocol v1), 0024 (households and pairing), 0025 (web app), 0026 (rules decide, the LLM explains), 0028 (access by person and care overview), 0030 (billing accounts and payment on the web), 0031 (external scheduler for alert checks), 0032 (paid pilot billed by hand), 0033 (terms, privacy and notices)
 - Stories: [`docs/backlog/working-version.md`](../backlog/working-version.md)
 - Protocol: [`protocol/phone-sensor-logger-v1/v1.md`](../../protocol/phone-sensor-logger-v1/v1.md)
 - Security: [`docs/security/threat-model.md`](../security/threat-model.md)
@@ -970,7 +970,35 @@ Priority: Should | Release: B | Stories: - | Verification: T | Status: Implement
 
 The admin shall be able to create a household, its person and its owner in one form, optionally with a paid-until date; the owner shall be emailed an invitation with a sign-in link.
 
-### 3.19 Data requirements
+### 3.19 Terms, privacy and notices (LEG)
+
+Before the paid pilot, every user agrees to plain-English terms and a privacy policy, and every page and email says the service isn't an emergency service (ADR 0033). The words are a draft that a lawyer reviews before real customers.
+
+#### EA-FR-LEG-001 Terms and privacy policy
+
+Priority: Must | Release: B | Stories: - | Verification: T, I | Status: Implemented
+
+The web app shall publish terms of use (`/terms`) and a privacy policy (`/privacy`), readable without signing in, each showing its version date, and linked from the sign-in page, every page's footer and Settings.
+
+#### EA-FR-LEG-002 Agree before using the app
+
+Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
+
+When a signed-in user hasn't agreed to the current version of the terms and privacy policy, the web app shall show only the agreement page (and the terms, the privacy policy and signing out) until they tick to agree; the service shall record the version and the time; when the version changes, users shall be asked again.
+
+#### EA-FR-LEG-003 Not an emergency service, everywhere
+
+Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
+
+Every web page and every email shall say that the service is a wellness aid, not an emergency service, and to call 000 in an emergency (EA-NFR-PRIV-003).
+
+#### EA-FR-LEG-004 Identify the business
+
+Priority: Should | Release: B | Stories: - | Verification: I | Status: Implemented
+
+The terms and privacy policy shall name the company and, when `company.abn` is set in `config/brand.toml`, its ABN, and the contact address `admin.support_email`.
+
+### 3.20 Data requirements
 
 | Data | Kept | Where defined |
 |---|---|---|
@@ -980,6 +1008,7 @@ The admin shall be able to create a household, its person and its owner in one f
 | Users, members, sign-in links and sessions (hashes only) | Until removed; links and sessions until they expire | `0004_*`, ADR 0025 |
 | Billing accounts, subscriptions (Stripe IDs, plan, state; never card details), Stripe event IDs (release B) | Billing records as long as tax law requires; event IDs for `billing.event_days` (30 days) | A later migration, ADR 0030 |
 | Reviews and permissions, with the time each was given (release B) | Until the member deletes the review or their account | A later migration |
+| Each user's agreement to the terms: version and time | Until the user is removed | `0007_*`, ADR 0033 |
 | Household status and paid-until date; admin actions with their notes | Until the household is deleted; admin actions kept after that, with the household's name | `0006_*`, ADR 0032 |
 
 Location is never stored (EA-FR-ING-006). The data model diagram is in [architecture section 9.6](../architecture.md#96-target-data-model); every table and column is described in the generated [data dictionary](../data-dictionary.md) (EA-NFR-MNT-004).
@@ -1095,6 +1124,12 @@ The service shall send the LLM only activity summaries: no names, contact detail
 Priority: Must | Release: W1 | Stories: D-1 | Verification: I | Status: Implemented
 
 The web app shall say that the service is a wellness aid, not a medical device or an emergency service, and to call 000 in an emergency.
+
+#### EA-NFR-PRIV-005 The AI is off until its terms protect users
+
+Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
+
+While `alerts.llm_explanations` is false (the default), the service shall explain every alert with its fixed template and send nothing to the AI service.
 
 #### EA-NFR-PRIV-004 Reviews shown only with permission
 
@@ -1237,3 +1272,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.1 | 2026-11-24 | Billing (3.16) and reviews (3.17) added as Proposed: families pay first (release B), care providers later (release L); billing accounts and Stripe decided in ADR 0030; release B added |
 | 1.2 | 2026-11-29 | Lowest light and motion values kept per minute (EA-FR-ING-011); every table and column described, with a generated data dictionary (EA-NFR-MNT-004); alert check from cron-job.org with GitHub as an hourly backup, one check at a time (EA-FR-ALR-001, ADR 0031) |
 | 1.3 | 2026-11-29 | Admin for the paid pilot (3.18, EA-FR-ADM-001 to 007, EA-NFR-SEC-009): household list, paid-until dates, stopping and resuming households, creating families, history; ADR 0032 |
+| 1.4 | 2026-11-29 | Terms, privacy and notices (3.19, EA-FR-LEG-001 to 004): public terms and privacy pages, agreement recorded before using the app, "not an emergency service" on every page and email; the AI off by default (EA-NFR-PRIV-005); ADR 0033 |

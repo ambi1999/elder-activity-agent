@@ -4,6 +4,7 @@ Verifies: EA-FR-AUTH-001, EA-FR-AUTH-002, EA-FR-AUTH-003, EA-FR-AUTH-004, EA-FR-
     EA-FR-AUTH-006, EA-FR-AUTH-007, EA-FR-AUTH-008, EA-NFR-SEC-003
 """
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -125,7 +126,11 @@ def test_a_link_signs_in_once(daughter, notifiers):
     for flag in ("Secure", "HttpOnly", "SameSite=lax", "Path=/"):
         assert flag.lower() in cookie.lower()
 
-    # Signed in: the only person's day is the start page (ADR 0028).
+    # Signed in, but first they must agree to the terms (ADR 0033)...
+    assert client.get("/").headers["location"] == "/agree"
+    csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/agree").text).group(1)
+    assert client.post("/agree", data={"csrf": csrf, "agreed": "yes"}).headers["location"] == "/"
+    # ...then the only person's day is the start page (ADR 0028).
     assert client.get("/").headers["location"] == f"/people/{person_id}"
     assert client.get(f"/people/{person_id}").status_code == 200
 

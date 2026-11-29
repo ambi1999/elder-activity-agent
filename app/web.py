@@ -15,6 +15,8 @@ Pages:
     GET  /alerts                open and recent alerts
     GET  /alerts/{id}           one alert;           POST /alerts/{id}/ack  "I'm checking" (story E-3)
     GET  /settings, /help, /about
+    GET  /terms, /privacy       the terms and privacy policy (public)
+    GET  /agree                 agree to them before using the app;  POST records it (ADR 0033)
     GET  /manifest.webmanifest, /brand/tokens.css   installable app and brand colours (story D-4)
 
 Security, in short (ADR 0025): pages about a person or alert are found only
@@ -35,7 +37,7 @@ from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import access, admin, alerts, auth, db, messages, overview, rate_limit, rules
+from app import access, admin, alerts, auth, db, legal, messages, overview, rate_limit, rules
 from app.alert_routes import get_notifiers
 from app.brand import get_brand, tokens_css
 from app.settings import get_settings
@@ -48,7 +50,7 @@ TEMPLATES = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "tem
 TEMPLATES.env.globals.update(when=overview.when, ago=overview.ago)
 COOKIE = "__Host-session"  # __Host-: only this exact site, only over HTTPS, path "/"
 RECENT = timedelta(days=7)  # closed alerts shown under "Recent"
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 
 # Only this site's own files may load; no inline scripts or styles, no framing.
 CSP = (
@@ -67,13 +69,26 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def session_for(request: Request) -> auth.Session | None:
-    """The signed-in user for this request's cookie, or None."""
+def session_for(request: Request, require_terms: bool = True) -> auth.Session | None:
+    """The signed-in user for this request's cookie, or None.
+
+    Args:
+        request: The request.
+        require_terms: True for every page except signing out, the terms, the
+            privacy policy and /agree itself.
+
+    Raises:
+        legal.MustAgree: If the user hasn't agreed to the current terms; the app
+            then sends them to /agree (app/main.py).
+    """
     session_id = request.cookies.get(COOKIE, "")
     if not session_id:
         return None
     with db.get_engine().connect() as conn:
-        return auth.find_session(conn, session_id, utc_now())
+        session = auth.find_session(conn, session_id, utc_now())
+    if session is not None and require_terms and session.terms_version != legal.TERMS_VERSION:
+        raise legal.MustAgree
+    return session
 
 
 def same_site(request: Request) -> bool:
@@ -261,7 +276,7 @@ def signin_link_use(request: Request, token: str) -> Response:
 @router.post("/signout", include_in_schema=False)
 def signout(request: Request, csrf: str = Form("")) -> Response:
     """Sign this browser out."""
-    session = session_for(request)
+    session = session_for(request, require_terms=False)
     if session is not None:
         if not (same_site(request) and auth.csrf_matches(session, csrf)):
             return refused(request, session)
@@ -447,6 +462,61 @@ def about_page(request: Request) -> Response:
         return go("/signin")
     context = {"title": "About", "tab": "settings", "up": "/settings", "version": VERSION}
     return render(request, "about.html", context, session)
+
+
+# ---------------------------------------------------------------------------
+# Terms, privacy and agreeing to them (ADR 0033)
+# ---------------------------------------------------------------------------
+
+
+def _legal_context(title: str) -> dict[str, Any]:
+    return {
+        "title": title,
+        "version": legal.TERMS_VERSION,
+        "price": legal.PILOT_PRICE,
+        "support": get_settings().admin.support_email,
+    }
+
+
+@router.get("/terms", response_class=HTMLResponse, include_in_schema=False)
+def terms_page(request: Request) -> Response:
+    """The terms of use, for anyone, signed in or not."""
+    return render(request, "terms.html", _legal_context("Terms of use"), session_for(request, require_terms=False))
+
+
+@router.get("/privacy", response_class=HTMLResponse, include_in_schema=False)
+def privacy_page(request: Request) -> Response:
+    """The privacy policy, for anyone, signed in or not."""
+    return render(request, "privacy.html", _legal_context("Privacy policy"), session_for(request, require_terms=False))
+
+
+@router.get("/agree", response_class=HTMLResponse, include_in_schema=False)
+def agree_page(request: Request, error: str = "") -> Response:
+    """Ask a signed-in user to agree to the current terms and privacy policy."""
+    session = session_for(request, require_terms=False)
+    if session is None:
+        return go("/signin")
+    if session.terms_version == legal.TERMS_VERSION:
+        return go("/")
+    context = _legal_context("Before you start")
+    context["error"] = "Tick the box to agree, or sign out." if error else ""
+    context["updated"] = session.terms_version is not None
+    return render(request, "agree.html", context, session)
+
+
+@router.post("/agree", include_in_schema=False)
+def agree(request: Request, csrf: str = Form(""), agreed: str = Form("")) -> Response:
+    """Record the user's agreement, with the version and the time."""
+    session = session_for(request, require_terms=False)
+    if session is None:
+        return go("/signin")
+    if not (same_site(request) and auth.csrf_matches(session, csrf)):
+        return refused(request, session)
+    if agreed != "yes":
+        return go("/agree?error=1")
+    with db.get_engine().begin() as conn:
+        legal.record_agreement(conn, session.user.id, utc_now())
+    return go("/")
 
 
 # ---------------------------------------------------------------------------

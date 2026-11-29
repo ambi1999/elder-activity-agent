@@ -13,7 +13,8 @@ from app.messages import Message
 from app.settings import load_settings
 
 TZ = "Australia/Brisbane"
-SETTINGS = load_settings(environ={"TELEGRAM__BOT_USERNAME": "family_alerts_bot"})
+# The AI explanation is on in these tests, so the explainer is exercised (fakes stand in for Gemini).
+SETTINGS = load_settings(environ={"TELEGRAM__BOT_USERNAME": "family_alerts_bot", "ALERTS__LLM_EXPLANATIONS": "true"})
 
 
 def local(hour: int, minute: int = 0, day: int = 23) -> datetime:

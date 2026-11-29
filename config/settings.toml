@@ -81,6 +81,12 @@ max_resends = 2
 # work. Allowed: 5 to 1440 minutes.
 link_expiry_minutes = 30
 
+# Whether alerts are explained by the AI (Gemini). Off: every alert uses the
+# fixed template text, and nothing is sent to Google. Keep it off until the
+# Gemini paid tier, whose terms don't use prompts to improve Google's products,
+# and until the privacy policy says so (ADR 0005, ADR 0033). true or false.
+llm_explanations = false
+
 # The AI explanation must arrive within this time, or the fixed template text
 # is sent instead, so an alert is never held up by the AI. Allowed: 2 to 30 seconds.
 llm_timeout_seconds = 10

@@ -132,7 +132,7 @@ Status: ✅ implemented · 🟡 planned · ⚪ accepted risk (see section 5)
 |---|---|---|
 | Neon is reachable from the whole internet (password only) | IP allowlisting needs a paid plan | Before real users |
 | Sensor Logger is third-party software holding a device token | Testing only, on the developer's own phone | Replaced by the native app |
-| Gemini free tier may use prompts to improve Google's products | No real users' data is sent | Before real users |
+| Gemini free tier may use prompts to improve Google's products | Off by default (`alerts.llm_explanations = false`): alerts use the template and nothing is sent to Google (ADR 0033) | Before turning it on: the paid tier, and the privacy policy updated |
 | The API docs page (`/docs`) is public | It reveals the API's shape, not data; all data endpoints need credentials | If the API gains admin endpoints |
 | Single developer with full access | Personal project | When others join |
 | Setup QR code contains the device token (protocol v1) | Short expiry while pending, revocation, consent on the phone | If codes are seen being shared; pairing codes in protocol v2 |

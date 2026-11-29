@@ -42,6 +42,7 @@ class Company(_Section):
     website: str = Field(pattern=r"^(https://\S+)?$")
     logo_text: str = Field(min_length=1, max_length=60)
     logo_file: str = ""
+    abn: str = Field(default="", pattern=r"^(\d{2} ?\d{3} ?\d{3} ?\d{3})?$")
 
     @field_validator("logo_file")
     @classmethod

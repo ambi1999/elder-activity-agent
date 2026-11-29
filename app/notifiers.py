@@ -17,7 +17,7 @@ from typing import Protocol
 
 import httpx
 
-from app.messages import Message
+from app.messages import EMAIL_FOOTER, Message
 from app.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -114,8 +114,9 @@ class EmailNotifier:
         self._client = client or httpx.Client(timeout=TIMEOUT)
 
     def send(self, address: str, message: Message) -> bool:
-        """Send a plain-text email."""
-        payload = {"from": self._from, "to": [address], "subject": message.subject, "text": message.text}
+        """Send a plain-text email, with the notice that this isn't an emergency service at the end."""
+        body = f"{message.text}\n\n--\n{EMAIL_FOOTER}"
+        payload = {"from": self._from, "to": [address], "subject": message.subject, "text": body}
         try:
             response = self._client.post("https://api.resend.com/emails", json=payload, headers=self._headers)
         except httpx.HTTPError as err:

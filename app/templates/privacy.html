@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+{# ADR 0033. A plain-English draft for the paid pilot: a lawyer must review it before real customers.
+   Keep it true to the code: what is stored (docs/data-dictionary.md), where, and for how long. #}
+{% set product = brand.product.name %}{% set company = brand.company.name %}
+{% set contact = support if support else "the person who set up your account" %}
+<div class="legal">
+<p class="muted small">Version {{ version }}</p>
+
+<h2>1. Who we are</h2>
+<p>{{ company }}{% if brand.company.abn %} (ABN {{ brand.company.abn }}){% endif %} provides {{ product }} and handles the personal information described here, in line with the Australian Privacy Principles in the Privacy Act 1988.</p>
+
+<h2>2. What we collect</h2>
+<ul>
+  <li><b>About you, if you sign in:</b> your name as others see it and your email address; when you signed in; when you agreed to these terms.</li>
+  <li><b>About the person being looked after:</b> a first name or nickname, their time zone, their usual waking hours and alert settings.</li>
+  <li><b>From their phone, after they agree on it:</b> the step count; when the screen turns on and off; whether the phone senses walking, being still or travelling; how much the phone moves and how bright it is around it, as totals per minute; the battery level and whether it's charging.</li>
+  <li><b>About alerts:</b> what each alert said, who was told and when, who said "I'm checking", and alert contacts' names and email addresses (or Telegram chat, if used).</li>
+  <li><b>For the pilot:</b> the date a household has paid until, and notes we make when we record a payment or pause a household.</li>
+</ul>
+<p><b>We never collect</b> the person's location, calls, messages, contacts, photos, microphone or camera, or which apps they use. Location readings that a phone sends are ignored and never stored.</p>
+<p>Patterns of daily activity can be <b>health information</b>, which the law treats as sensitive. We only collect it with the agreement of the person being looked after, given on their phone before anything is shared, and of the family member who sets up {{ product }}.</p>
+
+<h2>3. How we use it</h2>
+<ul>
+  <li>To show the people you invite how the person's day is going, and to decide when to send an alert and who to send it to.</li>
+  <li>To sign you in, keep the service secure, fix problems and improve {{ product }}.</li>
+  <li>To keep a record of payments during the pilot.</li>
+</ul>
+<p>We <b>don't sell</b> personal information, don't use it for advertising, and don't share it with anyone except as described below.</p>
+
+<h2>4. Who sees it</h2>
+<ul>
+  <li><b>People in the household:</b> the members a household's owner invites, such as family or a nurse, see that household's people and alerts. Nobody else does.</li>
+  <li><b>Alert contacts</b> receive the alert messages.</li>
+  <li><b>Services that run {{ product }} for us:</b> Render (hosting), Neon (database), Resend (email), and Telegram if you choose Telegram alerts. They handle the information only to provide their service to us.</li>
+  <li>If we turn on AI-written alert explanations, a summary without names or contact details is sent to Google's Gemini service. This is currently <b>off</b>; we'll update this policy before turning it on.</li>
+  <li>If the law requires it, for example a court order.</li>
+</ul>
+
+<h2>5. Where it's stored</h2>
+<p>During the pilot, the information is stored and processed in the <b>United States</b>, by the services above. We plan to move storage to Australia before {{ product }} is offered more widely, and will update this policy when we do.</p>
+
+<h2>6. How we protect it</h2>
+<p>Information is encrypted while it travels over the internet and while it's stored. Phone tokens, sign-in links and sessions are stored only in a form that can't be used to sign in. Only members of a household can see it, which is checked on every request.</p>
+
+<h2>7. How long we keep it</h2>
+<p>We keep a household's information while it uses {{ product }}. When a household stops, or when you ask, we delete its information, except records we must keep by law (such as payment records). We plan to delete detailed phone readings automatically after a set time, and will update this policy when we do.</p>
+
+<h2>8. Your choices and rights</h2>
+<ul>
+  <li>The person being looked after can stop sharing at any time on their phone: <b>Settings, then Connection, then Remove connection</b>.</li>
+  <li>You can ask to see, correct or delete personal information we hold about you or the person you look after.</li>
+</ul>
+
+<h2>9. Questions and complaints</h2>
+<p>Contact {{ contact }}. If you aren't satisfied with our answer, you can complain to the Office of the Australian Information Commissioner at oaic.gov.au.</p>
+
+<h2>10. Changes</h2>
+<p>We'll ask you to agree again if this policy changes in a way that matters.</p>
+</div>
+{% endblock %}

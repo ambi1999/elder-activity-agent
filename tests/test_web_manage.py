@@ -295,7 +295,7 @@ def test_an_owner_invites_someone_who_can_then_sign_in(migrated_db, family, noti
     path = f"/signin/link/{LINK.search(message.text).group(1)}"
     nurse_browser = new_client()
     assert nurse_browser.post(path).status_code == 303
-    assert nurse_browser.get("/").headers["location"] == f"/people/{mum}"
+    assert nurse_browser.get("/").headers["location"] == "/agree"  # a new user agrees to the terms first
 
 
 def test_removing_a_member_ends_their_access_at_once(migrated_db, family):

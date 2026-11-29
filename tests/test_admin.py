@@ -12,7 +12,7 @@ from alert_helpers import NOW, SETTINGS, fakes, local, make_family
 from sqlalchemy import text
 from web_helpers import LINK, make_person, make_user, new_client, sign_in
 
-from app import admin, alerts, auth, web
+from app import admin, alerts, auth, legal, web
 from app.settings import get_settings
 
 ADMIN = "boss@example.com"
@@ -43,6 +43,7 @@ def signed_in(migrated_db, user, hours_ago: float = 0):
         return client, sign_in(client, migrated_db, user)
     started, now = datetime.now(UTC) - timedelta(hours=hours_ago), datetime.now(UTC)
     with migrated_db.begin() as conn:
+        legal.record_agreement(conn, user.id, now)
         session_id = auth.create_session(conn, user.id, started, get_settings())
         session = auth.find_session(conn, session_id, now)
     assert session is not None
