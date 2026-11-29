@@ -10,7 +10,7 @@
     <span class="grow"><b>{{ c.display_name }}</b>
       <small>{{ "Email" if c.channel == "email" else "Telegram" }}{% if c.address and c.channel == "email" %} · {{ c.address }}{% endif %}
       · {{ "confirmed" if c.confirmed_at else "waiting for them to confirm" }}{% if c.quiet_from %} · quiet {{ c.quiet_from.strftime('%H:%M') }}–{{ c.quiet_to.strftime('%H:%M') }}{% endif %}</small></span>
-    {% if person.is_owner %}
+    {% if person.can_change %}
     <form method="post" action="/people/{{ person.id }}/contacts/{{ c.id }}/remove">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button class="btn secondary small-btn" type="submit" aria-label="Remove {{ c.display_name }}">Remove</button>
@@ -20,7 +20,7 @@
   {% endfor %}
 </ul>
 {% else %}<div class="card empty">No contacts yet, so alerts reach nobody.</div>{% endif %}
-{% if person.is_owner %}
+{% if person.can_change %}
 <h2>Add a contact</h2>
 <form method="post" action="/people/{{ person.id }}/contacts/add" novalidate>
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -36,5 +36,5 @@
   <button class="btn" type="submit">Add contact</button>
 </form>
 <p class="muted small">They get a link to confirm first; alerts reach them only after that.</p>
-{% else %}<p class="muted small">Only an owner can add or remove contacts.</p>{% endif %}
+{% else %}{% if not person.is_stopped %}<p class="muted small">Only an owner can add or remove contacts.</p>{% endif %}{% endif %}
 {% endblock %}

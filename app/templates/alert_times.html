@@ -3,7 +3,7 @@
 {# Story E-5. The rules use these; nothing else decides when to alert. #}
 {% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
 {% if error %}<p class="banner red" role="alert">{{ error }}</p>{% endif %}
-{% if person.is_owner %}
+{% if person.can_change %}
 <form method="post" action="/people/{{ person.id }}/alert-times">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <fieldset class="field">
@@ -30,6 +30,6 @@
   <div class="row"><span>No activity for</span><b>{{ timing.inactive_hours }} h</b></div>
   <div class="row"><span>No data from the phone for</span><b>{{ timing.silent_hours }} h</b></div>
 </div>
-<p class="muted small">Only an owner can change these.</p>
+{% if not person.is_stopped %}<p class="muted small">Only an owner can change these.</p>{% endif %}
 {% endif %}
 {% endblock %}

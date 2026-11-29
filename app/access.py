@@ -25,11 +25,22 @@ class VisiblePerson:
     timezone: str
     role: str  # "owner" or "viewer"
     has_phone: bool  # at least one active phone
+    household_status: str = "active"  # or "stopped" by an admin (ADR 0032)
 
     @property
     def is_owner(self) -> bool:
-        """Whether the user may change this person's settings (step D2)."""
+        """Whether the user is an owner of this person's household (step D2)."""
         return self.role == "owner"
+
+    @property
+    def is_stopped(self) -> bool:
+        """Whether an admin has stopped this household: members can look, but nothing can be changed."""
+        return self.household_status == "stopped"
+
+    @property
+    def can_change(self) -> bool:
+        """Whether the user may change this person's settings: an owner, in a household that isn't stopped."""
+        return self.is_owner and not self.is_stopped
 
 
 @dataclass(frozen=True)
@@ -52,7 +63,8 @@ class AlertView:
 # Columns of VisiblePerson, in order, for the queries below.
 _PERSON_COLUMNS = """
     p.id, p.household_id, h.name, p.display_name, p.timezone, m.role,
-    EXISTS (SELECT 1 FROM devices d WHERE d.person_id = p.id AND d.status = 'active')
+    EXISTS (SELECT 1 FROM devices d WHERE d.person_id = p.id AND d.status = 'active'),
+    h.status
 """
 
 
@@ -188,11 +200,11 @@ class OwnedHousehold:
 
 
 def households_owned(conn: Connection, user_id: uuid.UUID) -> list[OwnedHousehold]:
-    """The households where the user is an owner, by name."""
+    """The households where the user is an owner, by name (stopped ones can't take new people)."""
     rows = conn.execute(
         text("""
             SELECT h.id, h.name FROM members m JOIN households h ON h.id = m.household_id
-            WHERE m.user_id = :user AND m.role = 'owner' ORDER BY lower(h.name)
+            WHERE m.user_id = :user AND m.role = 'owner' AND h.status = 'active' ORDER BY lower(h.name)
         """),
         {"user": user_id},
     ).all()

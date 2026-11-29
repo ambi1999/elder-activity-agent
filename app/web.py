@@ -35,7 +35,7 @@ from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import access, alerts, auth, db, messages, overview, rate_limit, rules
+from app import access, admin, alerts, auth, db, messages, overview, rate_limit, rules
 from app.alert_routes import get_notifiers
 from app.brand import get_brand, tokens_css
 from app.settings import get_settings
@@ -48,7 +48,7 @@ TEMPLATES = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "tem
 TEMPLATES.env.globals.update(when=overview.when, ago=overview.ago)
 COOKIE = "__Host-session"  # __Host-: only this exact site, only over HTTPS, path "/"
 RECENT = timedelta(days=7)  # closed alerts shown under "Recent"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 
 # Only this site's own files may load; no inline scripts or styles, no framing.
 CSP = (
@@ -130,6 +130,8 @@ def render(
         "me": session.user if session else None,
         "csrf": session.csrf_token if session else "",
         "open_alerts": open_alerts,
+        # Shows the Admin menu item; the admin pages check again on every request (app/web_admin.py).
+        "is_admin": session is not None and admin.is_admin(session.user.email),
         "tab": None,
         "up": None,
         **context,

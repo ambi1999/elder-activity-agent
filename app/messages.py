@@ -130,3 +130,31 @@ def invitation(product: str, by: str, people: str, link: str, hours: int) -> Mes
             f"Later, sign in with this email address at the same site: a new link is emailed each time."
         ),
     )
+
+
+def _contact(support_email: str) -> str:
+    """Who to contact about the service, e.g. "contact help@example.com"."""
+    return f"contact {support_email}" if support_email else "contact the person who set up your account"
+
+
+def household_stopped(product: str, people: str, support_email: str) -> Message:
+    """The email to a household's owners when an admin stops it (ADR 0032)."""
+    return Message(
+        subject=f"{product} is paused for {people}",
+        text=(
+            f"The {product} service for {people} has been paused. While it's paused, no alerts are sent: "
+            f"please make other arrangements to check on {people}. You can still sign in and look, but "
+            f"nothing can be changed. Your information is kept.\n\nTo restart it, {_contact(support_email)}."
+        ),
+    )
+
+
+def household_resumed(product: str, people: str) -> Message:
+    """The email to a household's owners when an admin restarts it (ADR 0032)."""
+    return Message(
+        subject=f"{product} is working again for {people}",
+        text=(
+            f"The {product} service for {people} has restarted. Alerts are sent again, and you can change "
+            "settings as before."
+        ),
+    )

@@ -12,6 +12,12 @@
 </ul>
 {% else %}<div class="card empty">Nobody yet.</div>{% endif %}
 <a class="btn secondary" href="/people/add">Add a person</a>
+{% if is_admin %}
+<h2>Admin</h2>
+<ul class="list">
+  <li><a class="item" href="/admin"><span class="grow">Households<small>Paid-until dates, stopping and resuming, new families</small></span>{{ icon.chev() }}</a></li>
+</ul>
+{% endif %}
 <h2>App</h2>
 <ul class="list">
   <li><a class="item" href="/help"><span class="grow">Help</span>{{ icon.chev() }}</a></li>

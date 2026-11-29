@@ -145,6 +145,18 @@ class WebSettings(_Section):
         return timedelta(hours=self.invite_link_hours)
 
 
+class AdminSettings(_Section):
+    """The developer's admin pages for the paid pilot (ADR 0032). Admins are the env variable ADMIN_EMAILS."""
+
+    recent_signin_hours: int = Field(ge=1, le=72)
+    support_email: str = Field(max_length=200, pattern=r"^([^@\s]+@[^@\s]+)?$")
+
+    @property
+    def recent_signin(self) -> timedelta:
+        """How recently an admin must have signed in to use the admin pages."""
+        return timedelta(hours=self.recent_signin_hours)
+
+
 class Settings(_Section):
     """All settings, one attribute per section of config/settings.toml."""
 
@@ -155,6 +167,7 @@ class Settings(_Section):
     telegram: TelegramSettings
     email: EmailSettings
     web: WebSettings
+    admin: AdminSettings
 
 
 def load_settings(path: Path = DEFAULT_PATH, environ: Mapping[str, str] | None = None) -> Settings:

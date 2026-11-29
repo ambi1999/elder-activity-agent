@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "_icons.html" as icon %}
+{% block content %}
+{# ADR 0032: the paid pilot's admin list. Stopped and overdue households come first. Nothing stops by itself. #}
+<form method="get" action="/admin" class="field" role="search">
+  <label for="q">Search by household, person, name or email</label>
+  <input id="q" name="q" value="{{ q }}" maxlength="100" placeholder="e.g. daughter@example.com">
+</form>
+<a class="btn" href="/admin/families/new">Create a family</a>
+{% if rows %}
+<ul class="list">
+  {% for h in rows %}
+  {% set level = "red" if h.stopped else ("amber" if h.overdue(today) else "green") %}
+  {% set words = "Stopped" if h.stopped else ("Overdue" if h.overdue(today) else "Active") %}
+  <li><a class="item" href="/admin/households/{{ h.id }}">
+    {{ icon.badge(level, words) }}
+    <span class="grow"><b>{{ h.name }}</b>
+      <small>{{ words }} · {{ h.people | join(", ") or "no person yet" }} · {{ h.owners | join(", ") or "no owner" }}</small>
+      <small>{% if h.paid_until %}Paid until {{ h.paid_until.strftime("%-d %b %Y") }}{% else %}No paid-until date{% endif %}</small></span>
+    {{ icon.chev() }}
+  </a></li>
+  {% endfor %}
+</ul>
+{% else %}<div class="card empty">{{ "No household matches." if q else "No households yet." }}</div>{% endif %}
+<p class="muted small">Overdue means the paid-until date has passed. Nothing stops by itself: stop a household on its page.</p>
+{% endblock %}

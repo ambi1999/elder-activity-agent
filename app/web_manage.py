@@ -78,12 +78,27 @@ def _form_refused(request: Request, session: auth.Session, person: VisiblePerson
 
     A form must come from this site with this session's CSRF token, and changes
     to a household need its owner (``person`` given), checked here on the server.
+    Nothing can be changed in a household an admin has stopped (ADR 0032).
     """
     if not (same_site(request) and auth.csrf_matches(session, csrf)):
         return refused(request, session)
+    if person is not None and person.is_stopped:
+        return stopped_page(request, session, person)
     if person is not None and not person.is_owner:
         return _owners_only(request, session, person)
     return None
+
+
+def stopped_page(request: Request, session: auth.Session, person: VisiblePerson) -> Response:
+    """The answer to a change in a stopped household (403)."""
+    support = get_settings().admin.support_email
+    contact = f"contact {support}" if support else "contact the person who set up your account"
+    body = {
+        "title": "Service paused",
+        "text": f"The service for {person.household_name} is paused, so nothing can be changed and no alerts "
+        f"are sent. Your information is kept. To restart it, {contact}.",
+    }
+    return render(request, "message.html", body, session, status=403)
 
 
 def _owners_only(request: Request, session: auth.Session, person: VisiblePerson) -> Response:
@@ -182,6 +197,8 @@ def phone_add_page(request: Request, person_id: str) -> Response:
     if isinstance(found, Response):
         return found
     session, person = found
+    if person.is_stopped:
+        return stopped_page(request, session, person)
     if not person.is_owner:
         return _owners_only(request, session, person)
     default = f"{person.display_name}'s phone"[: households.MAX_DEVICE_NAME]

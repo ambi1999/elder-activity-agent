@@ -28,6 +28,12 @@ Web app sign-in (step D1, ADR 0025). Accounts are invite only while testing:
   ... household.py signin-link --email daughter@example.com
   ... household.py user --email nurse@example.com
 
+Paid pilot (ADR 0032), the command-line fallback for the admin pages at /admin:
+
+  ... household.py paid-until HOUSEHOLD_ID --date 2026-12-31 --note "paid 5 AUD by transfer"   (--date "" clears it)
+  ... household.py stop HOUSEHOLD_ID --note "not paid"          (owners are emailed; alerts stop)
+  ... household.py resume HOUSEHOLD_ID --note "paid"            (owners are emailed)
+
 signin-link prints a one-time sign-in link instead of emailing it: for testing
 while the email service can only send to your own address. Anyone with the
 link can sign in as that user until it is used or expires, so treat it like a
@@ -47,7 +53,7 @@ import json
 import os
 import sys
 import uuid
-from datetime import UTC, datetime, time
+from datetime import UTC, date, datetime, time
 from pathlib import Path
 
 import segno
@@ -55,7 +61,9 @@ from sqlalchemy.engine import Connection
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so "app" can be imported
 
-from app import access, alerts, auth, contacts, db, devices, households, rules  # noqa: E402
+from app import access, admin, alerts, auth, contacts, db, devices, households, messages, rules  # noqa: E402
+from app.alert_routes import get_notifiers  # noqa: E402
+from app.brand import get_brand  # noqa: E402
 from app.messages import confirm_email  # noqa: E402
 from app.notifiers import TelegramNotifier  # noqa: E402
 from app.notifiers import build as build_notifiers  # noqa: E402
@@ -317,6 +325,47 @@ def _user(args: argparse.Namespace) -> None:
     print(f"Sees {total} {'person' if total == 1 else 'people'} in {len(summary)} household(s).")
 
 
+CLI = "command line"  # recorded as who did it, like an admin's email address on the web
+
+
+def _admin_household(conn: Connection, value: str) -> admin.HouseholdRow:
+    found = admin.find_household(conn, _uuid(value, "household"))
+    if found is None:
+        sys.exit("No household with that ID. Run 'list' to see them.")
+    return found
+
+
+def _paid_until(args: argparse.Namespace) -> None:
+    try:
+        day = date.fromisoformat(args.date) if args.date else None
+        with db.get_engine().begin() as conn:
+            admin.set_paid_until(conn, _admin_household(conn, args.household), day, args.note, CLI, datetime.now(UTC))
+    except ValueError as err:
+        sys.exit(str(err))
+    print(f"Paid until {day.isoformat()}." if day else "Paid-until date cleared.")
+
+
+def _set_status(args: argparse.Namespace) -> None:
+    status = admin.STOPPED if args.command == "stop" else admin.ACTIVE
+    try:
+        with db.get_engine().begin() as conn:
+            household = _admin_household(conn, args.household)
+            changed = admin.set_status(conn, household, status, args.note, CLI, datetime.now(UTC))
+            owners = admin.owner_emails(conn, household.id)
+    except ValueError as err:
+        sys.exit(str(err))
+    if not changed:
+        sys.exit(f"Nothing changed: it was already {status}.")
+    product, people = get_brand().product.name, " and ".join(household.people) or household.name
+    message = (
+        messages.household_stopped(product, people, get_settings().admin.support_email)
+        if status == admin.STOPPED
+        else messages.household_resumed(product, people)
+    )
+    sent = [address for address in owners if get_notifiers()["email"].send(address, message)]
+    print(f"{household.name!r} is now {status}. Emailed {len(sent)} of {len(owners)} owner(s).")
+
+
 def _setup_telegram(_: argparse.Namespace) -> None:
     settings = get_settings()
     token, secret = os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_WEBHOOK_SECRET")
@@ -414,6 +463,18 @@ def main() -> None:
     link = commands.add_parser("signin-link", help="print a one-time sign-in link (for testing)")
     link.add_argument("--email", required=True, help="the user's sign-in address")
     link.set_defaults(run=_signin_link)
+
+    paid = commands.add_parser("paid-until", help="record the last day a household has paid for")
+    paid.add_argument("household", help="the household ID shown by 'list'")
+    paid.add_argument("--date", required=True, help='YYYY-MM-DD, or "" to clear it')
+    paid.add_argument("--note", required=True, help="why, e.g. paid $5 by transfer")
+    paid.set_defaults(run=_paid_until)
+
+    for name, what in (("stop", "stop a household: no alerts, no changes; owners emailed"), ("resume", "restart it")):
+        change = commands.add_parser(name, help=what)
+        change.add_argument("household", help="the household ID shown by 'list'")
+        change.add_argument("--note", required=True, help="why")
+        change.set_defaults(run=_set_status)
 
     args = parser.parse_args()
     if args.command == "quiet-hours" and not args.off and not (args.start and args.end):
