@@ -70,6 +70,7 @@ Tests never touch the production database: they use `TEST_DATABASE_URL` and refu
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Telegram alerts (empty: logged only) |
 | `RESEND_API_KEY` | Email alerts (empty: logged only) |
 | `PHONE_TOKEN` | Optional; a phone's token, for `scripts/simulate_phone.py` |
+| `ADMIN_EMAILS` | Comma-separated email addresses that may use the admin pages (`/admin`); empty: nobody. Set in Render, never in the repository |
 
 ## Households and phones
 
@@ -156,6 +157,14 @@ uv run --env-file .env python scripts/household.py signin-link --email nurse@exa
 
   The link signs in as that user until it is used or expires, so treat it like a password.
 - **Security:** sign-in links work once, for `web.signin_link_minutes` (15), and are stored only as hashes; requests are limited per address and per network; sessions are server-side, in a `__Host-` cookie (Secure, HttpOnly, SameSite=Lax), last `web.session_days` (30) and end at once on Sign out; every form carries a CSRF token and must come from this site; pages have a strict Content Security Policy and are never cached.
+- **Admin (paid pilot, [ADR 0032](docs/adr/0032-paid-pilot-billed-by-hand.md)):** addresses in `ADMIN_EMAILS` see **Admin** in the menu (and under Settings): every household with its status and paid-until date, searchable by name or email; a household's people, members and history; **set paid until** (a record only: nothing stops automatically), **stop** (no alerts, no changes, members can still look, owners emailed) and **resume**; **create a family** (household, person, owner invited by email). Every action needs a note and is kept in the history. Admin pages need a sign-in within the last `admin.recent_signin_hours` (12). The same actions from the command line:
+
+```bash
+uv run --env-file .env python scripts/household.py paid-until HOUSEHOLD_ID --date 2026-12-31 --note "paid 5 AUD by transfer"
+uv run --env-file .env python scripts/household.py stop HOUSEHOLD_ID --note "not paid"
+uv run --env-file .env python scripts/household.py resume HOUSEHOLD_ID --note "paid"
+```
+
 - **Brand:** company, product name, logo and colours come from [`config/brand.toml`](config/brand.toml) only; `tests/test_brand.py` checks the colours' contrast (WCAG 2.2 AA).
 - **On a phone:** open the address in Chrome, then **⋮ → Add to home screen**, or in Safari **Share → Add to Home Screen**.
 

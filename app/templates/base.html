@@ -24,6 +24,7 @@
     <a class="nav" href="/people"{% if tab == "people" %} aria-current="page"{% endif %}>{{ icon.people() }}<span>People</span></a>
     <a class="nav" href="/alerts"{% if tab == "alerts" %} aria-current="page"{% endif %}>{{ icon.bell() }}<span>Alerts{% if open_alerts %} <span class="count">{{ open_alerts }}<span class="sr-only"> open</span></span>{% endif %}</span></a>
     <a class="nav" href="/settings"{% if tab == "settings" %} aria-current="page"{% endif %}>{{ icon.gear() }}<span>Settings</span></a>
+    {% if is_admin %}<a class="nav" href="/admin"{% if tab == "admin" %} aria-current="page"{% endif %}>{{ icon.gear() }}<span>Admin</span></a>{% endif %}
   </nav>
   {% endif %}
   <div class="main">
@@ -45,6 +46,10 @@
       {% endif %}
     </header>
     <main class="content" id="main">
+      {% if person is defined and person.is_stopped %}
+      {# ADR 0032: an admin stopped this household. Members can still look. #}
+      <div class="banner amber" role="status"><b>Service paused for {{ person.household_name }}</b><p>Nothing can be changed and no alerts are sent. Your information is kept.</p></div>
+      {% endif %}
       {% block content %}{% endblock %}
       <div class="foot">
         {% if brand.company.logo_file %}<img src="/static/{{ brand.company.logo_file }}" alt="{{ brand.company.name }}" class="logo">{% else %}{{ brand.company.logo_text }}{% endif %}

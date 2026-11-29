@@ -23,6 +23,8 @@ Two choices are expensive to change later: **what a subscription belongs to**, a
 - **Paying is not access.** A provider's billing admins see the bill only. Seeing people still needs the household owner's grant to a care team (ADR 0028, EA-FR-TEAM-002).
 - **Test mode first.** Stripe's test mode costs nothing. Live mode is a change of environment variables, made after the business setup: ABN, GST registration once required, terms, privacy and refund policies, and wording checked by a lawyer.
 
+*Update 2026-11-29:* before Stripe, a paid pilot is billed by hand (ADR 0032): a paid-until date and an active/stopped switch on each household, set on admin pages. When Stripe arrives, the date moves to the billing account.
+
 ## Alternatives considered
 
 | Option | Pros | Cons |

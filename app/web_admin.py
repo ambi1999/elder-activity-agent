@@ -1,0 +1,313 @@
+"""Admin pages for the paid pilot: households, paid-until dates, stopping and resuming, new families (ADR 0032).
+
+Only admins (ADMIN_EMAILS) see these pages, and only with a recent sign-in
+(``admin.recent_signin_hours``). Everyone else gets 404, the same answer as for
+a page that doesn't exist, so nobody can tell admin pages are there. Every form
+needs the session's CSRF token, must come from this site, and needs a note,
+which is kept with the action in the household's history (app/admin.py).
+
+Pages:
+    GET  /admin                                  households; ?q= searches names and email addresses
+    GET  /admin/households/{id}                  one household: people, members, status, history
+    POST /admin/households/{id}/paid-until       record the last day paid for
+    POST /admin/households/{id}/stop             stop it (needs "confirm"); owners are emailed
+    POST /admin/households/{id}/resume           restart it; owners are emailed
+    GET  /admin/families/new                     form;  POST  create a household, its person and its owner
+"""
+
+from datetime import date
+
+from fastapi import APIRouter, BackgroundTasks, Form, Request
+from fastapi.responses import HTMLResponse, Response
+
+from app import admin, auth, db, households, messages
+from app.brand import get_brand
+from app.settings import get_settings
+from app.web import go, not_found, parse_id, refused, render, same_site, session_for, utc_now
+from app.web_manage import TIMEZONES, _send
+
+router = APIRouter()
+
+DONE = {
+    "paid": "Paid-until date saved.",
+    "stopped": "Stopped. Its owners have been emailed.",
+    "resumed": "Resumed. Its owners have been emailed.",
+    "created": "Family created. The owner has been emailed a sign-in link.",
+    "unchanged": "Nothing changed: it already had that status.",
+}
+
+
+def _admin(request: Request) -> auth.Session | Response:
+    """The signed-in admin, or the response to send instead: sign in, 404, or "sign in again"."""
+    session = session_for(request)
+    if session is None:
+        return go("/signin")
+    if not admin.is_admin(session.user.email):
+        return not_found(request, session)
+    if not admin.signed_in_recently(session, utc_now(), get_settings()):
+        hours = get_settings().admin.recent_signin_hours
+        body = {
+            "title": "Sign in again",
+            "text": f"Admin pages need a sign-in within the last {hours} hours. Sign out, then sign in again.",
+        }
+        return render(request, "message.html", body, session, status=403)
+    return session
+
+
+def _household(request: Request, household_id: str) -> tuple[auth.Session, admin.HouseholdRow] | Response:
+    """The admin and the household a page is about, or the response to send instead."""
+    found = _admin(request)
+    if isinstance(found, Response):
+        return found
+    hid = parse_id(household_id)
+    with db.get_engine().connect() as conn:
+        household = admin.find_household(conn, hid) if hid else None
+    if household is None:
+        return not_found(request, found)
+    return found, household
+
+
+def _paid_until(value: str) -> date | None:
+    """A date from the form (YYYY-MM-DD), or None if left empty.
+
+    Raises:
+        ValueError: If it isn't a date.
+    """
+    if not value.strip():
+        return None
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError as err:
+        raise ValueError("Enter the date as YYYY-MM-DD, or leave it empty.") from err
+
+
+def _today() -> date:
+    return utc_now().date()
+
+
+# ---------------------------------------------------------------------------
+# Households
+# ---------------------------------------------------------------------------
+
+
+@router.get("/admin", response_class=HTMLResponse, include_in_schema=False)
+def admin_home(request: Request, q: str = "") -> Response:
+    """Every household, stopped and overdue first; search by name or email."""
+    found = _admin(request)
+    if isinstance(found, Response):
+        return found
+    with db.get_engine().connect() as conn:
+        rows = admin.list_households(conn, q)
+    context = {"title": "Admin", "tab": "admin", "rows": rows, "q": q, "today": _today()}
+    return render(request, "admin.html", context, found)
+
+
+@router.get("/admin/households/{household_id}", response_class=HTMLResponse, include_in_schema=False)
+def admin_household(request: Request, household_id: str, done: str = "") -> Response:
+    """One household: its people and phones, members, status, paid-until date and history."""
+    found = _household(request, household_id)
+    if isinstance(found, Response):
+        return found
+    session, household = found
+    return _household_page(request, session, household, notice=DONE.get(done, ""))
+
+
+def _household_page(
+    request: Request,
+    session: auth.Session,
+    household: admin.HouseholdRow,
+    notice: str = "",
+    error: str = "",
+    status: int = 200,
+) -> Response:
+    with db.get_engine().connect() as conn:
+        people = admin.people_in(conn, household.id)
+        members = auth.list_members(conn, household.id)
+        events = admin.history(conn, household.id)
+    context = {
+        "title": household.name,
+        "tab": "admin",
+        "up": "/admin",
+        "household": household,
+        "people": people,
+        "members": members,
+        "events": events,
+        "today": _today(),
+        "now": utc_now(),
+        "notice": notice,
+        "error": error,
+    }
+    return render(request, "admin_household.html", context, session, status=status)
+
+
+def _form_refused(request: Request, session: auth.Session, csrf: str) -> Response | None:
+    if not (same_site(request) and auth.csrf_matches(session, csrf)):
+        return refused(request, session)
+    return None
+
+
+@router.post("/admin/households/{household_id}/paid-until", response_class=HTMLResponse, include_in_schema=False)
+def admin_paid_until(
+    request: Request, household_id: str, csrf: str = Form(""), paid_until: str = Form(""), note: str = Form("")
+) -> Response:
+    """Record the last day the household has paid for (a record only: nothing stops by itself)."""
+    found = _household(request, household_id)
+    if isinstance(found, Response):
+        return found
+    session, household = found
+    if (problem := _form_refused(request, session, csrf)) is not None:
+        return problem
+    try:
+        with db.get_engine().begin() as conn:
+            admin.set_paid_until(conn, household, _paid_until(paid_until), note, session.user.email, utc_now())
+    except ValueError as err:
+        return _household_page(request, session, household, error=str(err), status=400)
+    return go(f"/admin/households/{household.id}?done=paid")
+
+
+@router.post("/admin/households/{household_id}/stop", response_class=HTMLResponse, include_in_schema=False)
+def admin_stop(
+    request: Request,
+    background: BackgroundTasks,
+    household_id: str,
+    csrf: str = Form(""),
+    note: str = Form(""),
+    confirm: str = Form(""),
+) -> Response:
+    """Stop a household: members can look but not change anything, no alerts are sent, owners are emailed."""
+    return _change_status(request, background, household_id, csrf, note, admin.STOPPED, confirmed=confirm == "yes")
+
+
+@router.post("/admin/households/{household_id}/resume", response_class=HTMLResponse, include_in_schema=False)
+def admin_resume(
+    request: Request, background: BackgroundTasks, household_id: str, csrf: str = Form(""), note: str = Form("")
+) -> Response:
+    """Restart a stopped household; owners are emailed."""
+    return _change_status(request, background, household_id, csrf, note, admin.ACTIVE, confirmed=True)
+
+
+def _change_status(
+    request: Request,
+    background: BackgroundTasks,
+    household_id: str,
+    csrf: str,
+    note: str,
+    status: str,
+    confirmed: bool,
+) -> Response:
+    found = _household(request, household_id)
+    if isinstance(found, Response):
+        return found
+    session, household = found
+    if (problem := _form_refused(request, session, csrf)) is not None:
+        return problem
+    if not confirmed:
+        error = "Tick the box to confirm: stopping means no alerts are sent for this household."
+        return _household_page(request, session, household, error=error, status=400)
+    try:
+        with db.get_engine().begin() as conn:
+            changed = admin.set_status(conn, household, status, note, session.user.email, utc_now())
+            owners = admin.owner_emails(conn, household.id)
+    except ValueError as err:
+        return _household_page(request, session, household, error=str(err), status=400)
+    if not changed:
+        return go(f"/admin/households/{household.id}?done=unchanged")
+    # Owners are always told: a silent stop could leave a family thinking someone is still watching.
+    product, people = get_brand().product.name, " and ".join(household.people) or household.name
+    message = (
+        messages.household_stopped(product, people, get_settings().admin.support_email)
+        if status == admin.STOPPED
+        else messages.household_resumed(product, people)
+    )
+    for address in owners:
+        background.add_task(_send, address, message)
+    return go(f"/admin/households/{household.id}?done={'stopped' if status == admin.STOPPED else 'resumed'}")
+
+
+# ---------------------------------------------------------------------------
+# A new family
+# ---------------------------------------------------------------------------
+
+
+def _family_form(**values: str) -> dict[str, str]:
+    blank = {
+        "household": "",
+        "person": "",
+        "timezone": TIMEZONES[0],
+        "owner_name": "",
+        "owner_email": "",
+        "paid_until": "",
+        "note": "",
+    }
+    return {**blank, **values}
+
+
+@router.get("/admin/families/new", response_class=HTMLResponse, include_in_schema=False)
+def admin_family_page(request: Request) -> Response:
+    """The form to create a household, its person and its owner."""
+    found = _admin(request)
+    if isinstance(found, Response):
+        return found
+    context = {"title": "Create a family", "tab": "admin", "up": "/admin", "form": _family_form(), "error": ""}
+    context["zones"] = TIMEZONES
+    return render(request, "admin_family.html", context, found)
+
+
+@router.post("/admin/families/new", response_class=HTMLResponse, include_in_schema=False)
+def admin_family_create(
+    request: Request,
+    background: BackgroundTasks,
+    csrf: str = Form(""),
+    household: str = Form(""),
+    person: str = Form(""),
+    timezone: str = Form(""),
+    owner_name: str = Form(""),
+    owner_email: str = Form(""),
+    paid_until: str = Form(""),
+    note: str = Form(""),
+) -> Response:
+    """Create the household, its person and owner, record it, and email the owner an invitation."""
+    found = _admin(request)
+    if isinstance(found, Response):
+        return found
+    session = found
+    if (problem := _form_refused(request, session, csrf)) is not None:
+        return problem
+    settings, now = get_settings(), utc_now()
+    form = _family_form(
+        household=household,
+        person=person,
+        timezone=timezone,
+        owner_name=owner_name,
+        owner_email=owner_email,
+        paid_until=paid_until,
+        note=note,
+    )
+    try:
+        names = {"household name": household.strip(), "person's name": person.strip(), "owner's name": owner_name}
+        for label, value in names.items():
+            if not 1 <= len(value.strip()) <= 60:
+                raise ValueError(f"Enter the {label}, up to 60 characters.")
+        admin.check_note(note)
+        until = _paid_until(paid_until)
+        with db.get_engine().begin() as conn:
+            new_household = households.create_household(conn, household.strip())
+            households.add_person(conn, new_household.id, person.strip(), timezone.strip())
+            owner = auth.add_user(conn, owner_email, owner_name.strip())
+            auth.add_member(conn, owner.id, new_household.id, "owner")
+            row = admin.find_household(conn, new_household.id)
+            if row is None:  # just created in this transaction, so never expected
+                raise RuntimeError("New household not found")
+            admin.record_created(conn, row, note, session.user.email, now)
+            if until is not None:
+                admin.set_paid_until(conn, row, until, note, session.user.email, now)
+            link = auth.create_signin_link(conn, owner, now, settings, lifetime=settings.web.invite_link_expiry)
+    except ValueError as err:
+        context = {"title": "Create a family", "tab": "admin", "up": "/admin", "form": form, "error": str(err)}
+        context["zones"] = TIMEZONES
+        return render(request, "admin_family.html", context, session, status=400)
+    message = messages.invitation(
+        get_brand().product.name, session.user.display_name, person.strip(), link, settings.web.invite_link_hours
+    )
+    background.add_task(_send, owner.email, message)
+    return go(f"/admin/households/{new_household.id}?done=created")

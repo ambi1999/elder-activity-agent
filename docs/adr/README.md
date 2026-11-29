@@ -43,6 +43,7 @@ This folder records the significant design decisions for the Elder Activity Agen
 | [0028](0028-access-by-person-and-care-overview.md) | Give each signed-in user a set of people, with a care overview first | Accepted (to be built in step D) |
 | [0030](0030-billing-accounts-and-payment-on-the-web.md) | Bill through billing accounts, and take payment on the website with Stripe | Accepted (planned for release B; provider billing in release L) |
 | [0031](0031-external-scheduler-for-alert-checks.md) | Run the alert check from an external scheduler, with GitHub Actions as a backup | Accepted (implemented) |
+| [0032](0032-paid-pilot-billed-by-hand.md) | Run a paid pilot billed by hand: admin pages, paid-until dates and a household switch | Accepted (implemented) |
 
 ## Template for new records
 

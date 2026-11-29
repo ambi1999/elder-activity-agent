@@ -12,7 +12,7 @@
 </div>
 {% elif s.level == "none" %}
 <div class="banner none">{{ icon.badge("none", s.words, true) }}<p>No phone is connected for {{ person.display_name }} yet.</p>
-  {% if person.is_owner %}<a class="btn" href="/people/{{ person.id }}/phones/add">Add a phone</a>{% endif %}</div>
+  {% if person.can_change %}<a class="btn" href="/people/{{ person.id }}/phones/add">Add a phone</a>{% endif %}</div>
 {% else %}
 <div class="banner green">{{ icon.badge("green", s.words, true) }}<p>{% if last_active %}Last active {{ last_active }}.{% else %}No activity in the last 2 days.{% endif %}</p></div>
 {% endif %}

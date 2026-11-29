@@ -1,6 +1,6 @@
 """Settings: defaults load, wrong values stop the app with the setting's name (story A-1).
 
-Verifies: EA-FR-OPS-001, EA-FR-OPS-002
+Verifies: EA-FR-OPS-001, EA-FR-OPS-002, EA-FR-ADM-001
 """
 
 from datetime import timedelta
@@ -20,6 +20,8 @@ def test_default_settings_are_valid():
     assert settings.web.signin_link_expiry == timedelta(minutes=15)
     assert settings.web.session_length == timedelta(days=30)
     assert settings.web.invite_link_expiry == timedelta(hours=72)
+    assert settings.admin.recent_signin == timedelta(hours=12)
+    assert settings.admin.support_email == ""
 
 
 def test_environment_overrides_the_file():
@@ -44,6 +46,8 @@ def test_sensor_list_can_come_from_the_environment():
         ({"INGEST__ACCEPTED_SENSORS": "heart_rate"}, "ingest.accepted_sensors"),
         ({"WEB__SIGNIN_LINK_MINUTES": "2"}, "web.signin_link_minutes"),
         ({"WEB__SESSION_DAYS": "365"}, "web.session_days"),
+        ({"ADMIN__RECENT_SIGNIN_HOURS": "0"}, "admin.recent_signin_hours"),
+        ({"ADMIN__SUPPORT_EMAIL": "not an email"}, "admin.support_email"),
     ],
 )
 def test_invalid_values_stop_the_app_and_name_the_setting(env, named):

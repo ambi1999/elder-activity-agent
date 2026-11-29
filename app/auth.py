@@ -45,10 +45,11 @@ class User:
 
 @dataclass(frozen=True)
 class Session:
-    """A signed-in browser: who it is, and the token its forms must send back."""
+    """A signed-in browser: who it is, the token its forms must send back, and when it signed in."""
 
     user: User
     csrf_token: str
+    signed_in_at: datetime | None = None  # admin pages need a recent sign-in (app/admin.py)
 
 
 @dataclass(frozen=True)
@@ -210,13 +211,14 @@ def create_session(conn: Connection, user_id: uuid.UUID, now: datetime, settings
     )
     conn.execute(
         text("""
-            INSERT INTO sessions (id_hash, user_id, csrf_token, expires_at)
-            VALUES (:hash, :user, :csrf, :expires)
+            INSERT INTO sessions (id_hash, user_id, csrf_token, created_at, expires_at)
+            VALUES (:hash, :user, :csrf, :now, :expires)
         """),
         {
             "hash": hash_token(session_id),
             "user": user_id,
             "csrf": secrets.token_urlsafe(24),
+            "now": now,
             "expires": now + settings.web.session_length,
         },
     )
@@ -229,13 +231,13 @@ def find_session(conn: Connection, session_id: str, now: datetime) -> Session | 
         return None
     row = conn.execute(
         text("""
-            SELECT u.id, u.email, u.display_name, s.csrf_token
+            SELECT u.id, u.email, u.display_name, s.csrf_token, s.created_at
             FROM sessions s JOIN users u ON u.id = s.user_id
             WHERE s.id_hash = :hash AND s.expires_at > :now
         """),
         {"hash": hash_token(session_id), "now": now},
     ).first()
-    return Session(User(row[0], row[1], row[2]), row[3]) if row else None
+    return Session(User(row[0], row[1], row[2]), row[3], row[4]) if row else None
 
 
 def end_session(conn: Connection, session_id: str) -> None:

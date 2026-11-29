@@ -14,7 +14,7 @@
   {% for s in statuses if s.level == level %}
   <li><a class="item person {{ level }}" href="/people/{{ s.person.id }}">
     {{ icon.badge(level, s.words) }}
-    <span class="grow"><b>{{ s.person.display_name }}</b><small>{{ s.detail }}</small></span>
+    <span class="grow"><b>{{ s.person.display_name }}</b><small>{% if s.person.is_stopped %}Service paused · {% endif %}{{ s.detail }}</small></span>
     {{ icon.chev() }}
   </a></li>
   {% endfor %}

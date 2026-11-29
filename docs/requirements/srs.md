@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.2 |
+| **Document version** | 1.3 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
 | **Date** | 2026-11-29 |
 | **Owner** | Ambi |
@@ -49,7 +49,7 @@ Out of scope: medical diagnosis or advice, emergency response, location tracking
 ### 1.4 References
 
 - Architecture: [`docs/architecture.md`](../architecture.md) (C4 diagrams, data model, sequences)
-- Decisions: [`docs/adr/`](../adr/README.md), especially ADR 0002 (wellness, not medical), 0011 (per-device tokens), 0020 (rate limits), 0022 (data minimisation), 0023 (protocol v1), 0024 (households and pairing), 0025 (web app), 0026 (rules decide, the LLM explains), 0028 (access by person and care overview), 0030 (billing accounts and payment on the web), 0031 (external scheduler for alert checks)
+- Decisions: [`docs/adr/`](../adr/README.md), especially ADR 0002 (wellness, not medical), 0011 (per-device tokens), 0020 (rate limits), 0022 (data minimisation), 0023 (protocol v1), 0024 (households and pairing), 0025 (web app), 0026 (rules decide, the LLM explains), 0028 (access by person and care overview), 0030 (billing accounts and payment on the web), 0031 (external scheduler for alert checks), 0032 (paid pilot billed by hand)
 - Stories: [`docs/backlog/working-version.md`](../backlog/working-version.md)
 - Protocol: [`protocol/phone-sensor-logger-v1/v1.md`](../../protocol/phone-sensor-logger-v1/v1.md)
 - Security: [`docs/security/threat-model.md`](../security/threat-model.md)
@@ -922,7 +922,55 @@ Priority: Must | Release: B | Stories: - | Verification: I | Status: Proposed
 
 The service shall offer nothing of value, such as a discount or a longer trial, in return for a review.
 
-### 3.18 Data requirements
+### 3.18 Admin for the paid pilot (ADM)
+
+Before Stripe (3.16), a small paid pilot is run by hand (ADR 0032): families pay by bank transfer, and the developer records what they have paid for and can stop a household that doesn't pay. These are **Implemented**; when Stripe arrives, the paid-until date moves to the billing account (EA-FR-BIL-001).
+
+#### EA-FR-ADM-001 Only admins see admin pages
+
+Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
+
+The web app shall show the admin pages (`/admin`) only to signed-in users whose email address is in the `ADMIN_EMAILS` environment variable and who signed in within `admin.recent_signin_hours` (12 hours); anyone else shall get "not found", and an admin with an older sign-in shall be asked to sign in again.
+
+#### EA-FR-ADM-002 Households at a glance
+
+Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
+
+The admin pages shall list every household with its status, paid-until date, people and owners' email addresses, stopped and overdue households first, and shall find households by household name, person's name, member's name or email address.
+
+#### EA-FR-ADM-003 Record what has been paid for
+
+Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
+
+The admin shall be able to set or clear the last day a household has paid for, with a note; the service shall show a household whose date has passed as overdue, and shall not stop it by itself.
+
+#### EA-FR-ADM-004 Stop a household
+
+Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
+
+When the admin stops a household, after confirming and giving a note, the service shall email its owners that the service is paused and alerts have stopped, shall send no alerts for its people, and shall refuse any change to it; its members shall still be able to sign in and look, with a "Service paused" notice, and its data shall be kept.
+
+*Rationale:* Owners are always told, so nobody assumes someone is still watching when alerts have stopped.
+
+#### EA-FR-ADM-005 Resume a household
+
+Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
+
+When the admin resumes a stopped household, with a note, the service shall check it for alerts again, allow changes again, and email its owners.
+
+#### EA-FR-ADM-006 History of admin actions
+
+Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
+
+The service shall record every admin action (creating a family, setting a paid-until date, stopping, resuming) with who did it, when and the note, shall show it on the household's admin page, and shall never change a recorded action.
+
+#### EA-FR-ADM-007 Create a family
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+The admin shall be able to create a household, its person and its owner in one form, optionally with a paid-until date; the owner shall be emailed an invitation with a sign-in link.
+
+### 3.19 Data requirements
 
 | Data | Kept | Where defined |
 |---|---|---|
@@ -932,6 +980,7 @@ The service shall offer nothing of value, such as a discount or a longer trial, 
 | Users, members, sign-in links and sessions (hashes only) | Until removed; links and sessions until they expire | `0004_*`, ADR 0025 |
 | Billing accounts, subscriptions (Stripe IDs, plan, state; never card details), Stripe event IDs (release B) | Billing records as long as tax law requires; event IDs for `billing.event_days` (30 days) | A later migration, ADR 0030 |
 | Reviews and permissions, with the time each was given (release B) | Until the member deletes the review or their account | A later migration |
+| Household status and paid-until date; admin actions with their notes | Until the household is deleted; admin actions kept after that, with the household's name | `0006_*`, ADR 0032 |
 
 Location is never stored (EA-FR-ING-006). The data model diagram is in [architecture section 9.6](../architecture.md#96-target-data-model); every table and column is described in the generated [data dictionary](../data-dictionary.md) (EA-NFR-MNT-004).
 
@@ -1020,6 +1069,12 @@ The service shall never receive, log or store card details; it shall keep only S
 Priority: Must | Release: B | Stories: - | Verification: T | Status: Proposed
 
 The service shall refuse a Stripe webhook request whose signature doesn't match `STRIPE_WEBHOOK_SECRET` or whose timestamp is more than `billing.webhook_tolerance_seconds` (300 seconds) old, and shall log refusals without the request body; `STRIPE_SECRET_KEY` shall come from the environment only (EA-NFR-SEC-001).
+
+#### EA-NFR-SEC-009 Admin pages are protected
+
+Priority: Must | Release: B | Stories: - | Verification: T, I | Status: Implemented
+
+Admin forms shall need the session's CSRF token, come from this site and carry a note; admin email addresses shall come only from the environment, never from the repository.
 
 ### 4.4 Privacy (PRIV)
 
@@ -1167,7 +1222,7 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | **P3** | Personal baseline and rules from it | Proposed |
 | **P4** | Daily summaries; questions about the day | Proposed |
 | **P5** | Scenario testing, monitoring, retention, verified email domain, audit log, automated accessibility checks, test with a real family | Proposed |
-| **B** | Billing for families: a trial, then a subscription paid on the website with Stripe (section 3.16), in test mode until the business setup is done; family reviews (3.17) | Proposed |
+| **B** | Billing for families. First a paid pilot billed by hand: admin pages to record payments and stop or resume households (3.18, Implemented). Then a trial and a subscription paid on the website with Stripe (3.16), in test mode until the business setup is done; family reviews (3.17) | Pilot implemented; Stripe Proposed |
 | **L** | Care organisations and care teams (section 3.15), and care providers paying per household (3.16) | Proposed |
 
 ## 7. Traceability
@@ -1181,3 +1236,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.0 | 2026-11-24 | First version: the working version (W1) as built in steps A to D; Phases 2 to 5 and care teams as Proposed |
 | 1.1 | 2026-11-24 | Billing (3.16) and reviews (3.17) added as Proposed: families pay first (release B), care providers later (release L); billing accounts and Stripe decided in ADR 0030; release B added |
 | 1.2 | 2026-11-29 | Lowest light and motion values kept per minute (EA-FR-ING-011); every table and column described, with a generated data dictionary (EA-NFR-MNT-004); alert check from cron-job.org with GitHub as an hourly backup, one check at a time (EA-FR-ALR-001, ADR 0031) |
+| 1.3 | 2026-11-29 | Admin for the paid pilot (3.18, EA-FR-ADM-001 to 007, EA-NFR-SEC-009): household list, paid-until dates, stopping and resuming households, creating families, history; ADR 0032 |

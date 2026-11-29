@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% import "_icons.html" as icon %}
+{% block content %}
+{# ADR 0032: one household for the admin. Every form needs a note, kept in the history below. #}
+{% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
+{% if error %}<p class="banner red" role="alert">{{ error }}</p>{% endif %}
+<div class="card">
+  <div class="row"><span>Status</span><b>{{ "Stopped" if household.stopped else "Active" }}</b></div>
+  <div class="row"><span>Paid until</span><b>{% if household.paid_until %}{{ household.paid_until.strftime("%-d %b %Y") }}{% if household.overdue(today) %} (overdue){% endif %}{% else %}Not recorded{% endif %}</b></div>
+</div>
+
+<h2>People and phones</h2>
+{% if people %}
+<ul class="list">
+  {% for p in people %}<li class="item"><span class="grow"><b>{{ p.display_name }}</b><small>{{ p.timezone }} · {{ p.phones }} phone{{ "" if p.phones == 1 else "s" }}{% if p.last_data_at %} · last data {{ ago(p.last_data_at, now) }}{% endif %}</small></span></li>{% endfor %}
+</ul>
+{% else %}<div class="card empty">No person yet.</div>{% endif %}
+
+<h2>Members</h2>
+{% if members %}
+<ul class="list">
+  {% for m in members %}<li class="item"><span class="grow"><b>{{ m.user.display_name }}</b><small>{{ m.user.email }} · {{ m.role }}</small></span></li>{% endfor %}
+</ul>
+{% else %}<div class="card empty">No members.</div>{% endif %}
+
+<h2>Paid until</h2>
+<form method="post" action="/admin/households/{{ household.id }}/paid-until">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="field"><label for="paid_until">Last day paid for</label>
+    <input id="paid_until" name="paid_until" type="date" value="{{ household.paid_until.isoformat() if household.paid_until else '' }}">
+    <p class="muted small">A record for you. Leave it empty to clear it. Nothing stops when it passes.</p></div>
+  <div class="field"><label for="note-paid">Note</label>
+    <input id="note-paid" name="note" maxlength="500" required placeholder="e.g. paid $5 by bank transfer on 1 Dec"></div>
+  <button class="btn" type="submit">Save</button>
+</form>
+
+{% if household.stopped %}
+<h2>Resume</h2>
+<form method="post" action="/admin/households/{{ household.id }}/resume">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="muted small">Alerts are sent again and owners can change settings. Owners are emailed.</p>
+  <div class="field"><label for="note-resume">Note</label>
+    <input id="note-resume" name="note" maxlength="500" required placeholder="e.g. paid, restarting"></div>
+  <button class="btn" type="submit">Resume this household</button>
+</form>
+{% else %}
+<h2>Stop</h2>
+<form method="post" action="/admin/households/{{ household.id }}/stop">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="banner amber"><b>Stopping means no alerts are sent for this household.</b><p>Members can still sign in and look, but can't change anything. Data is kept. Owners are emailed straight away.</p></div>
+  <div class="field"><label for="note-stop">Note</label>
+    <input id="note-stop" name="note" maxlength="500" required placeholder="e.g. not paid after two reminders"></div>
+  <div class="field"><label class="choice"><input type="checkbox" name="confirm" value="yes" required> I understand alerts will stop for this household</label></div>
+  <button class="btn secondary" type="submit">Stop this household</button>
+</form>
+{% endif %}
+
+<h2>History</h2>
+{% if events %}
+<ul class="list">
+  {% for e in events %}<li class="item"><span class="grow"><b>{{ e.action | replace("_", " ") | capitalize }}{% if e.detail %}: {{ e.detail }}{% endif %}</b><small>{{ e.created_at.strftime("%-d %b %Y %H:%M") }} UTC · {{ e.admin_email }}</small><small>{{ e.note }}</small></span></li>{% endfor %}
+</ul>
+{% else %}<div class="card empty">Nothing yet.</div>{% endif %}
+{% endblock %}

@@ -121,3 +121,16 @@ overview_refresh_seconds = 60
 # normal sign-in link, because an invitation may not be read straight away.
 # Allowed: 1 to 168 hours.
 invite_link_hours = 72
+
+[admin]
+# The developer's admin pages for the paid pilot (ADR 0032). Who is an admin is
+# not a setting: it's the environment variable ADMIN_EMAILS (comma-separated),
+# so personal addresses never go into the repository.
+# Admin pages need a sign-in within this many hours, so a forgotten signed-in
+# browser can't be used for admin. Allowed: 1 to 72.
+recent_signin_hours = 12
+
+# Address families are told to contact when their household is stopped or
+# resumed. Empty: the email says to contact the person who set up their account.
+# Override with ADMIN__SUPPORT_EMAIL. Allowed: empty or an email address.
+support_email = ""

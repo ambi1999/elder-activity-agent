@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+{# ADR 0032: create a household, its person and its owner, who is emailed a sign-in link. #}
+<form method="post" action="/admin/families/new" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if error %}<p class="banner red" role="alert">{{ error }}</p>{% endif %}
+  <div class="field"><label for="f-household">Household name</label><input id="f-household" name="household" value="{{ form.household }}" maxlength="60" required placeholder="e.g. Family 4"></div>
+  <div class="field"><label for="f-person">Person looked after</label><input id="f-person" name="person" value="{{ form.person }}" maxlength="60" required placeholder="e.g. Mum">
+    <p class="muted small">A first name or nickname is enough.</p></div>
+  <div class="field"><label for="f-tz">Where they live (timezone)</label>
+    <input id="f-tz" name="timezone" list="zones" value="{{ form.timezone }}" required autocomplete="off">
+    <datalist id="zones">{% for z in zones %}<option value="{{ z }}">{% endfor %}</datalist></div>
+  <div class="field"><label for="f-owner">Owner's name</label><input id="f-owner" name="owner_name" value="{{ form.owner_name }}" maxlength="60" required placeholder="e.g. Daughter"></div>
+  <div class="field"><label for="f-email">Owner's email</label><input id="f-email" name="owner_email" type="email" value="{{ form.owner_email }}" maxlength="200" required>
+    <p class="muted small">They're emailed a sign-in link, and add the phone and contacts themselves.</p></div>
+  <div class="field"><label for="f-paid">Paid until (optional)</label><input id="f-paid" name="paid_until" type="date" value="{{ form.paid_until }}"></div>
+  <div class="field"><label for="f-note">Note</label><input id="f-note" name="note" value="{{ form.note }}" maxlength="500" required placeholder="e.g. pilot family, paid $5 for December"></div>
+  <button class="btn" type="submit">Create and invite</button>
+</form>
+{% endblock %}

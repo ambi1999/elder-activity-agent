@@ -123,6 +123,8 @@ Status: ✅ implemented · 🟡 planned · ⚪ accepted risk (see section 5)
 | Compromised app gets full database control | Separate least-privilege logins for the app and for migrations | 🟡 (ADR 0015, 0019) |
 | Compromised container gets root | Container runs as a non-root user | ✅ |
 | Viewer changes settings or adds phones | Role checked on the server for every change; viewers get 403 (tested for each change) | ✅ (step D2) |
+| Someone reaches the admin pages | Admins only from the `ADMIN_EMAILS` environment variable; a sign-in within `admin.recent_signin_hours`; everyone else gets 404 on every admin page (tested); CSRF and same-origin checks; every action needs a note and is recorded in `admin_events`, which is never changed | ✅ (ADR 0032) |
+| A stopped household silently loses alerts | Stopping needs a confirmation tick; owners are always emailed when it's stopped and resumed; members see "Service paused" | ✅ (ADR 0032) |
 
 ## 5. Accepted risks (for now)
 
