@@ -11,6 +11,7 @@ name = "TechData Innovate"              # "Made by ..." on sign-in, and About
 website = "https://techdatainnovate.com.au/"
 logo_text = "∎ TECHDATA INNOVATE"       # the footer, when logo_file is empty
 logo_file = ""                          # a file in app/static/, e.g. "brand/logo.svg"; empty: logo_text
+abn = ""                                # e.g. "12 345 678 901": shown in the terms and privacy policy; empty: left out
 
 [product]
 name = "Elder Activity"                 # the app's name: header, browser tab, installed app

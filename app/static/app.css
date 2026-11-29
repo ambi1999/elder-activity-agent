@@ -60,6 +60,12 @@ ul.list, ul.peoplegrid, ul.timeline { list-style: none; margin: 0 0 12px; paddin
 .pill { border-radius: 16px; padding: 3px 18px; display: inline-flex; }
 .foot { text-align: center; font-size: .7rem; letter-spacing: .08em; color: var(--muted); padding: 16px 0 4px; }
 .foot .logo { max-height: 28px; }
+.foot .notice { letter-spacing: normal; font-size: .8rem; margin: 0 0 10px; }
+.foot .notice a { color: inherit; }
+.legal { max-width: 46rem; }
+.legal h2 { margin-top: 22px; }
+.legal ul { padding-left: 20px; }
+.legal li { margin: 6px 0; }
 
 /* the account menu (a <details> element) */
 .acct { position: relative; }

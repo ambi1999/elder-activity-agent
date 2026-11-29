@@ -22,6 +22,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import text
@@ -42,6 +43,7 @@ from app import (
     web_manage,
 )
 from app.brand import STATIC, contrast_problems, get_brand
+from app.legal import MustAgree
 from app.limits import BodyTooLarge, MaxBodySizeMiddleware
 from app.problems import Problem, handle_problem
 from app.settings import Settings, get_settings
@@ -60,6 +62,14 @@ for problem in contrast_problems(brand.colours):
 app = FastAPI(title="Elder Activity Agent", version=web.VERSION)
 app.add_middleware(MaxBodySizeMiddleware, max_bytes=settings.ingest.max_body_bytes)
 app.add_exception_handler(Problem, handle_problem)
+
+
+async def ask_to_agree(request: Request, exc: Exception) -> RedirectResponse:
+    """A signed-in user who hasn't agreed to the current terms goes to /agree first (ADR 0033)."""
+    return RedirectResponse("/agree", status_code=303)
+
+
+app.add_exception_handler(MustAgree, ask_to_agree)
 app.include_router(alert_routes.router)
 # web_manage first: its /people/add must match before web's /people/{person_id}.
 app.include_router(web_manage.router)

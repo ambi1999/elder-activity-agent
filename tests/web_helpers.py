@@ -8,7 +8,7 @@ from alert_helpers import add_activity
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from app import auth, devices, households, main, web
+from app import auth, devices, households, legal, main, web
 from app.settings import get_settings
 
 TZ = "Australia/Brisbane"
@@ -52,10 +52,15 @@ def make_user(engine, email: str, name: str, memberships: list[tuple[uuid.UUID, 
     return user
 
 
-def sign_in(client: TestClient, engine, user: auth.User) -> str:
-    """Start a session for the user, as if they had used a link, and return its CSRF token."""
+def sign_in(client: TestClient, engine, user: auth.User, agreed: bool = True) -> str:
+    """Start a session for the user, as if they had used a link, and return its CSRF token.
+
+    Unless ``agreed`` is False, the user has already agreed to the current terms (ADR 0033).
+    """
     now = datetime.now(UTC)
     with engine.begin() as conn:
+        if agreed:
+            legal.record_agreement(conn, user.id, now)
         session_id = auth.create_session(conn, user.id, now, get_settings())
         session = auth.find_session(conn, session_id, now)
     assert session is not None

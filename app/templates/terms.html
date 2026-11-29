@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+{# ADR 0033. A plain-English draft for the paid pilot: a lawyer must review it before real customers.
+   Changing anything that matters: update legal.TERMS_VERSION so everyone agrees again. #}
+{% set product = brand.product.name %}{% set company = brand.company.name %}
+{% set contact = support if support else "the person who set up your account" %}
+<div class="legal">
+<p class="muted small">Version {{ version }}</p>
+
+<h2>1. About these terms</h2>
+<p>{{ product }} is provided by {{ company }}{% if brand.company.abn %} (ABN {{ brand.company.abn }}){% endif %}, of Queensland, Australia ("we", "us"). These terms apply to everyone who uses it: family members, carers and nurses who sign in ("you"). By agreeing to them, or by using {{ product }}, you accept them. The <a href="/privacy">privacy policy</a> explains how we handle personal information.</p>
+
+<h2>2. What {{ product }} is, and what it isn't</h2>
+<p>{{ product }} uses an app on the phone of the person being looked after to notice everyday signs of activity, such as steps and the screen being used, and tells the people you choose when those signs stop for longer than usual.</p>
+<ul>
+  <li><b>It is a wellness aid.</b> It is <b>not a medical device</b> and doesn't detect falls, illness or medical emergencies.</li>
+  <li><b>It is not an emergency service</b> and nobody monitors it around the clock. <b>In an emergency, call 000.</b></li>
+  <li><b>It depends on things outside our control:</b> the phone being carried, charged, switched on and connected to the internet; the app being allowed to run; and the services we rely on (hosting, email, and Telegram if you use it). If any of these fail, alerts can be late, wrong or not sent at all, and an alert doesn't always mean something is wrong.</li>
+  <li><b>Don't rely on it as the only way</b> of checking on someone's safety and wellbeing.</li>
+</ul>
+
+<h2>3. The pilot</h2>
+<p>{{ product }} is in a pilot with a small number of families. Features may change, be added or be removed, and the service may sometimes be unavailable while we improve it. We'll tell you by email before ending the pilot or the service.</p>
+
+<h2>4. Your responsibilities</h2>
+<ul>
+  <li><b>Consent.</b> Only set up {{ product }} for a person who knows about it and agrees. They agree on their own phone before anything is shared, and can stop sharing at any time. If the person can't agree for themselves, you must be legally authorised to agree for them.</li>
+  <li><b>The phone.</b> Help make sure the phone is carried, charged and connected, and keep the app running.</li>
+  <li><b>Contacts and settings.</b> Keep alert contacts, waking hours and alert times up to date.</li>
+  <li><b>Your account.</b> You sign in with links sent to your email, so keep your email account secure. Owners decide who else can see a household, and are responsible for who they invite.</li>
+  <li><b>Fair use.</b> Use {{ product }} lawfully, and don't try to access information that isn't yours or interfere with the service.</li>
+</ul>
+
+<h2>5. Fees and refunds</h2>
+<p>During the pilot, {{ product }} costs <b>{{ price }}</b> per household, paid in advance by bank transfer, as agreed with you by email. This is an introductory pilot price; we'll give you at least 30 days' notice by email before it changes.</p>
+<p>We don't give refunds if you change your mind or stop using {{ product }} part-way through a paid period; your access continues until the end of that period. <b>Nothing in these terms limits your rights under the Australian Consumer Law.</b></p>
+
+<h2>6. Pausing and ending</h2>
+<ul>
+  <li>If fees aren't paid, we may <b>pause</b> a household. While it's paused, <b>no alerts are sent</b> and nothing can be changed, but members can still sign in and look, and its information is kept. We email the household's owners when it's paused and when it restarts.</li>
+  <li>You can stop at any time: remove the phone, or ask us to delete the household and its information.</li>
+  <li>We may suspend an account that breaks these terms, after telling you why unless it's urgent.</li>
+</ul>
+
+<h2>7. Our liability</h2>
+<p>Under the Australian Consumer Law, services come with guarantees that can't be excluded. Nothing in these terms excludes, restricts or changes any right or remedy you have under that law, or any other law, that can't be excluded.</p>
+<p>Subject to that, and as far as the law allows:</p>
+<ul>
+  <li>we aren't liable for any loss or harm that results from {{ product }} not sending an alert, sending it late, or sending an alert when nothing was wrong, given what it is and isn't (section 2);</li>
+  <li>we aren't liable for indirect or consequential loss; and</li>
+  <li>our total liability to you is limited to the fees you paid in the 12 months before the claim.</li>
+</ul>
+
+<h2>8. Changes to these terms</h2>
+<p>We may update these terms. If a change matters, we'll ask you to read and agree to the new version the next time you sign in, and we'll tell owners by email.</p>
+
+<h2>9. Law</h2>
+<p>These terms are governed by the laws of Queensland, Australia.</p>
+
+<h2>10. Contact</h2>
+<p>Questions, complaints or requests: contact {{ contact }}.</p>
+</div>
+{% endblock %}

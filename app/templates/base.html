@@ -52,6 +52,8 @@
       {% endif %}
       {% block content %}{% endblock %}
       <div class="foot">
+        {# ADR 0033: on every page. #}
+        <p class="notice">Wellness aid, not an emergency service. In an emergency, call 000. <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p>
         {% if brand.company.logo_file %}<img src="/static/{{ brand.company.logo_file }}" alt="{{ brand.company.name }}" class="logo">{% else %}{{ brand.company.logo_text }}{% endif %}
       </div>
     </main>

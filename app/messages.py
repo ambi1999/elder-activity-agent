@@ -11,6 +11,9 @@ from zoneinfo import ZoneInfo
 
 from app.rules import INACTIVITY
 
+# Added to the end of every email (ADR 0033), so no message can be mistaken for an emergency service.
+EMAIL_FOOTER = "Wellness aid, not an emergency service. In an emergency, call 000."
+
 
 @dataclass(frozen=True)
 class Message:

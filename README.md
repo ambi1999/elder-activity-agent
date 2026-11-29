@@ -105,7 +105,7 @@ The rules decide, the LLM only explains ([ADR 0026](docs/adr/0026-rules-decide-l
 - **No activity:** no steps, screen use or walking for `inactive_hours` (default 4) during waking hours (default 08:00–21:00, the person's time), while the phone is still sending.
 - **Phone silent:** no data for `silent_hours` (default 6), worded as a phone problem.
 
-Each alert goes to the household's confirmed contacts by Telegram (with an "I'm checking" button) or email (with an "I'm checking" link), respecting each contact's quiet hours. It repeats every `resend_after_minutes` (default 60, at most `max_resends` times) until someone acknowledges it, and an "All clear" follows when activity resumes. The explanation comes from Gemini when it answers within `llm_timeout_seconds`, otherwise from a fixed template. Defaults are in `config/settings.toml` under `[alerts]`.
+Each alert goes to the household's confirmed contacts by Telegram (with an "I'm checking" button) or email (with an "I'm checking" link), respecting each contact's quiet hours. It repeats every `resend_after_minutes` (default 60, at most `max_resends` times) until someone acknowledges it, and an "All clear" follows when activity resumes. The explanation is a fixed template; Gemini writes it instead only when `alerts.llm_explanations` is true (off by default until the paid tier, ADR 0033), and only if it answers within `llm_timeout_seconds`. Defaults are in `config/settings.toml` under `[alerts]`.
 
 **The check runs every 5 minutes** from [cron-job.org](https://cron-job.org), a free scheduler, which also keeps the free Render service awake. A GitHub Actions workflow (`.github/workflows/check-alerts.yml`) runs it hourly as a backup and has a **Run workflow** button. *Until cron-job.org is set up, the workflow still asks GitHub for every 5 minutes, which GitHub runs only now and then.* Only one check runs at a time, so overlapping calls are harmless ([ADR 0031](docs/adr/0031-external-scheduler-for-alert-checks.md)).
 
@@ -165,6 +165,7 @@ uv run --env-file .env python scripts/household.py stop HOUSEHOLD_ID --note "not
 uv run --env-file .env python scripts/household.py resume HOUSEHOLD_ID --note "paid"
 ```
 
+- **Terms and privacy ([ADR 0033](docs/adr/0033-terms-privacy-and-notices.md)):** `/terms` and `/privacy` are public, plain-English drafts (**a lawyer must review them before real customers**). Every user agrees once at their first visit (`/agree`); the version and time are recorded, and changing `TERMS_VERSION` in `app/legal.py` asks everyone again. Every page and email ends with "Wellness aid, not an emergency service. In an emergency, call 000." Set the company's ABN in `config/brand.toml` (`company.abn`) and the contact address with `ADMIN__SUPPORT_EMAIL`.
 - **Brand:** company, product name, logo and colours come from [`config/brand.toml`](config/brand.toml) only; `tests/test_brand.py` checks the colours' contrast (WCAG 2.2 AA).
 - **On a phone:** open the address in Chrome, then **⋮ → Add to home screen**, or in Safari **Share → Add to Home Screen**.
 

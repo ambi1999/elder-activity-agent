@@ -250,3 +250,5 @@ People who sign in to the web app (family members, nurses), by email address onl
 | `display_name` | text | yes | Name shown to other members, such as Daughter. |
 | `created_at` | timestamp with time zone | yes | When the user was invited. |
 | `last_signin_at` | timestamp with time zone | no | When the user last signed in. Empty if never. |
+| `terms_version` | text | no | Date of the terms and privacy policy the user last agreed to (app/legal.py TERMS_VERSION). Empty until they agree; asked again when it changes. |
+| `terms_accepted_at` | timestamp with time zone | no | When the user agreed to that version. |
