@@ -974,7 +974,7 @@ The admin shall be able to create a household, its person and its owner in one f
 
 Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
 
-When the admin records, after confirming and with a note, that a household has left the service, the service shall stop it (EA-FR-ADM-004), email its owners that alerts have ended and the date its information will be deleted, and show it in the admin list as "Left" and, from `admin.delete_after_left_days` (90) days after it left, as "Delete due", first in the list. The service shall not delete anything by itself. The admin shall be able to undo "left", after which the household stays stopped until resumed; a household that has left can't be resumed (ADR 0034).
+When the admin records, after confirming and with a note, that a household has left the service, the service shall stop it (EA-FR-ADM-004), email its owners that alerts have ended and the date its information will be deleted, and show it in the admin list as "Left" and, from `privacy.delete_after_left_days` (90) days after it left, as "Delete due", first in the list. The service shall not delete anything by itself. The admin shall be able to undo "left", after which the household stays stopped until resumed; a household that has left can't be resumed (ADR 0034).
 
 #### EA-FR-ADM-009 Delete a household
 
@@ -1147,7 +1147,7 @@ While `alerts.llm_explanations` is false (the default), the service shall explai
 
 Priority: Must | Release: B | Stories: - | Verification: T, I | Status: Implemented
 
-The privacy policy shall say that a household's information is deleted within 30 days of a request, and `admin.delete_after_left_days` (90) days after it leaves; that payment records are kept for 5 years; and that backups can hold deleted information for up to 7 days. The admin pages shall support keeping these promises (EA-FR-ADM-008, EA-FR-ADM-009); changing them means a new terms version (ADR 0034).
+The privacy policy shall say that a household's information is deleted within `privacy.delete_after_request_days` (30) days of a request, and `privacy.delete_after_left_days` (90) days after it leaves; that payment records are kept for `privacy.keep_payment_records_years` (5) years; and that backups can hold deleted information for up to `privacy.backup_days` (7) days. The figures shall come from the `[privacy]` section of `config/settings.toml`, so the policy always shows the configured values. The admin pages shall support keeping these promises (EA-FR-ADM-008, EA-FR-ADM-009); changing a figure means a new terms version (ADR 0034).
 
 #### EA-NFR-PRIV-004 Reviews shown only with permission
 

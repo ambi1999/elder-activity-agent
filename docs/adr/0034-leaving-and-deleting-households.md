@@ -10,10 +10,10 @@ The paid pilot (ADR 0032) keeps activity data about older people, which can be h
 ## Decision
 
 - **"Left" is separate from "stopped".** The admin records that a household has left (with a note and a confirmation box). That also stops it, so no alerts are sent, and emails its owners that alerts have ended and the date its information will be deleted. `households.left_on` holds the day. A household that has left can't be resumed until "left" is undone; undoing leaves it stopped.
-- **90 days, shown, not automatic.** From `admin.delete_after_left_days` (90) days after leaving, the admin list shows the household as **Delete due**, at the top. The admin deletes it. Nothing is deleted by itself, as nothing stops by itself (ADR 0032): with a few households a reminder is enough, and an automatic job's mistake can't be undone.
+- **90 days, shown, not automatic.** From `privacy.delete_after_left_days` (90) days after leaving, the admin list shows the household as **Delete due**, at the top. The admin deletes it. Nothing is deleted by itself, as nothing stops by itself (ADR 0032): with a few households a reminder is enough, and an automatic job's mistake can't be undone.
 - **Delete on the household's admin page**, after typing its name and giving a note. The database's cascades remove its people, phones (their tokens stop working), readings, alerts, contacts and memberships; members who then belong to no household are deleted too, except admins (`ADMIN_EMAILS`). Owners are emailed. The command line's `delete` does the same and now needs `--note`.
 - **The record stays.** A "deleted" event, with counts, is written before deleting; it and the household's earlier events (such as paid-until notes, which are payment records) keep the household's name (`admin_events.household_id` becomes empty). The admin list shows **Deleted households**.
-- **The privacy policy promises**: deletion within 30 days of a request; 90 days after leaving; payment records kept 5 years (Australian tax record-keeping); deleted information can remain in the database provider's backups for up to 7 days. The terms version moves to 2026-11-30, so everyone agrees again.
+- **The privacy policy promises**: deletion within 30 days of a request; 90 days after leaving; payment records kept 5 years (Australian tax record-keeping); deleted information can remain in the database provider's backups for up to 7 days. The four figures are settings, together and commented in the `[privacy]` section of `config/settings.toml` (each can also be set by an environment variable such as `PRIVACY__BACKUP_DAYS`), and the policy page shows whatever they are set to. The terms version moves to 2026-11-30, so everyone agrees again.
 
 ## Alternatives considered
 
@@ -28,7 +28,7 @@ The paid pilot (ADR 0032) keeps activity data about older people, which can be h
 ## Consequences
 
 - Migration 0008 adds `households.left_on` and the actions `left`, `rejoined` and `deleted`.
-- Changing `admin.delete_after_left_days` changes a promise in the privacy policy, so it needs a new `TERMS_VERSION`.
+- Changing any `[privacy]` figure changes a promise in the privacy policy, so it needs a new `TERMS_VERSION`. They are settings rather than brand, because they describe how the service runs, not how it looks.
 - The "up to 7 days" backup figure must stay at least as long as the database provider's restore window.
 - A deleted household's events keep its name but not its ID, so two households with the same name can't be told apart in old events; the household names are chosen by the admin, so this is avoidable.
 

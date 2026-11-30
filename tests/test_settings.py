@@ -22,7 +22,10 @@ def test_default_settings_are_valid():
     assert settings.web.invite_link_expiry == timedelta(hours=72)
     assert settings.admin.recent_signin == timedelta(hours=12)
     assert settings.admin.support_email == ""
-    assert settings.admin.delete_after_left_days == 90
+    assert settings.privacy.delete_after_request_days == 30
+    assert settings.privacy.delete_after_left_days == 90
+    assert settings.privacy.keep_payment_records_years == 5
+    assert settings.privacy.backup_days == 7
 
 
 def test_environment_overrides_the_file():
@@ -49,7 +52,10 @@ def test_sensor_list_can_come_from_the_environment():
         ({"WEB__SESSION_DAYS": "365"}, "web.session_days"),
         ({"ADMIN__RECENT_SIGNIN_HOURS": "0"}, "admin.recent_signin_hours"),
         ({"ADMIN__SUPPORT_EMAIL": "not an email"}, "admin.support_email"),
-        ({"ADMIN__DELETE_AFTER_LEFT_DAYS": "7"}, "admin.delete_after_left_days"),
+        ({"PRIVACY__DELETE_AFTER_LEFT_DAYS": "7"}, "privacy.delete_after_left_days"),
+        ({"PRIVACY__DELETE_AFTER_REQUEST_DAYS": "60"}, "privacy.delete_after_request_days"),
+        ({"PRIVACY__KEEP_PAYMENT_RECORDS_YEARS": "1"}, "privacy.keep_payment_records_years"),
+        ({"PRIVACY__BACKUP_DAYS": "0"}, "privacy.backup_days"),
     ],
 )
 def test_invalid_values_stop_the_app_and_name_the_setting(env, named):

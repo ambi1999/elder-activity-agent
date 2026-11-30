@@ -12,7 +12,7 @@ What an admin can do, each recorded in ``admin_events`` with their note:
   sent, owners are emailed) and resume it;
 - create a family: a household, its person and an invited owner;
 - record that a household has left the service (it is stopped too, and shown
-  as "Delete due" ``admin.delete_after_left_days`` later), or undo that;
+  as "Delete due" ``privacy.delete_after_left_days`` later), or undo that;
 - delete a household and everything about it, when it asks or when deletion is
   due (ADR 0034). Its admin history stays, with its name, as the record.
 
@@ -95,7 +95,7 @@ class HouseholdRow:
         """The day its information is due to be deleted, if it has left (ADR 0034)."""
         if self.left_on is None:
             return None
-        return self.left_on + timedelta(days=settings.admin.delete_after_left_days)
+        return self.left_on + timedelta(days=settings.privacy.delete_after_left_days)
 
     def delete_due(self, today: date, settings: Settings) -> bool:
         """Whether it left long enough ago that its information should now be deleted."""
@@ -288,7 +288,7 @@ def mark_left(
     ).rowcount
     if not changed:
         return False
-    due = today + timedelta(days=settings.admin.delete_after_left_days)
+    due = today + timedelta(days=settings.privacy.delete_after_left_days)
     detail = f"left on {today.isoformat()}; delete due {due.isoformat()}"
     _record(conn, household, admin, "left", detail, note, now)
     return True

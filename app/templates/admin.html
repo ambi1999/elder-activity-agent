@@ -27,7 +27,7 @@
   {% endfor %}
 </ul>
 {% else %}<div class="card empty">{{ "No household matches." if q else "No households yet." }}</div>{% endif %}
-<p class="muted small">Overdue means the paid-until date has passed. Delete due means it left {{ settings.admin.delete_after_left_days }} or more days ago. Nothing stops or is deleted by itself: do it on the household's page.</p>
+<p class="muted small">Overdue means the paid-until date has passed. Delete due means it left {{ settings.privacy.delete_after_left_days }} or more days ago. Nothing stops or is deleted by itself: do it on the household's page.</p>
 {% if deleted %}
 <h2>Deleted households</h2>
 <ul class="list">

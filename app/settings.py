@@ -151,12 +151,20 @@ class AdminSettings(_Section):
 
     recent_signin_hours: int = Field(ge=1, le=72)
     support_email: str = Field(max_length=200, pattern=r"^([^@\s]+@[^@\s]+)?$")
-    delete_after_left_days: int = Field(ge=30, le=365)
 
     @property
     def recent_signin(self) -> timedelta:
         """How recently an admin must have signed in to use the admin pages."""
         return timedelta(hours=self.recent_signin_hours)
+
+
+class PrivacySettings(_Section):
+    """How long information is kept: the figures the privacy policy promises (ADR 0034)."""
+
+    delete_after_request_days: int = Field(ge=1, le=30)
+    delete_after_left_days: int = Field(ge=30, le=365)
+    keep_payment_records_years: int = Field(ge=5, le=10)
+    backup_days: int = Field(ge=1, le=35)
 
 
 class Settings(_Section):
@@ -170,6 +178,7 @@ class Settings(_Section):
     email: EmailSettings
     web: WebSettings
     admin: AdminSettings
+    privacy: PrivacySettings
 
 
 def load_settings(path: Path = DEFAULT_PATH, environ: Mapping[str, str] | None = None) -> Settings:

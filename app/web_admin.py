@@ -283,7 +283,7 @@ def admin_left(
         return _household_page(request, session, household, error=str(err), status=400)
     if not changed:
         return go(f"/admin/households/{household.id}?done=unchanged")
-    delete_on = _today() + timedelta(days=settings.admin.delete_after_left_days)
+    delete_on = _today() + timedelta(days=settings.privacy.delete_after_left_days)
     message = messages.household_left(
         get_brand().product.name, _people(household), delete_on.strftime("%-d %B %Y"), settings.admin.support_email
     )

@@ -2,7 +2,7 @@
 
 - households.left_on: the day the admin recorded that the household left the
   service. Leaving also stops it (no alerts). Its information is deleted
-  ``admin.delete_after_left_days`` (90) days later: the admin list shows
+  ``privacy.delete_after_left_days`` (90) days later: the admin list shows
   "Delete due", and the admin deletes it (nothing is deleted automatically).
 - admin_events.action gains "left", "rejoined" and "deleted". A deleted
   household's events stay, with its name, as the record of what was done.
@@ -24,7 +24,7 @@ NEW_ACTIONS = OLD_ACTIONS + ", 'left', 'rejoined', 'deleted'"
 
 DESCRIPTIONS = {
     ("households", "left_on"): "Day an admin recorded that the household left the service (it is also stopped). "
-    "Its information is deleted admin.delete_after_left_days later. Empty while it is a customer.",
+    "Its information is deleted privacy.delete_after_left_days later. Empty while it is a customer.",
     ("admin_events", "action"): "created, paid_until, stopped, resumed, left, rejoined or deleted.",
 }
 

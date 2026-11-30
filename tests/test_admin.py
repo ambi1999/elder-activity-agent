@@ -348,7 +348,7 @@ def left_on(engine, household_id):
 
 def test_delete_is_due_the_set_number_of_days_after_leaving():
     settings = get_settings()
-    days = settings.admin.delete_after_left_days
+    days = settings.privacy.delete_after_left_days
     row = admin.HouseholdRow(uuid.uuid4(), "H", "stopped", None, [], [], None, date(2027, 1, 1))
     assert row.left and row.delete_on(settings) == date(2027, 1, 1) + timedelta(days=days)
     assert not row.delete_due(date(2027, 1, 1) + timedelta(days=days - 1), settings)
@@ -378,7 +378,7 @@ def test_leaving_stops_the_household_emails_owners_and_shows_when_to_delete(migr
     assert household_row(migrated_db, setup["household"]).status == "stopped"
     [(address, message)] = notifiers["email"].sent
     assert address == "daughter@example.com"
-    due = today + timedelta(days=get_settings().admin.delete_after_left_days)
+    due = today + timedelta(days=get_settings().privacy.delete_after_left_days)
     assert "has ended" in message.subject and due.strftime("%-d %B %Y") in message.text
     [(action, detail, note, who)] = events(migrated_db, setup["household"])
     assert (action, note, who) == ("left", "cancelled by email", ADMIN)
@@ -392,7 +392,7 @@ def test_leaving_stops_the_household_emails_owners_and_shows_when_to_delete(migr
 
 def test_households_due_for_deletion_come_first(migrated_db, setup):
     other, _, _ = make_person(migrated_db, "Dad")
-    long_ago = datetime.now(UTC).date() - timedelta(days=get_settings().admin.delete_after_left_days)
+    long_ago = datetime.now(UTC).date() - timedelta(days=get_settings().privacy.delete_after_left_days)
     with migrated_db.begin() as conn:
         conn.execute(
             text("UPDATE households SET left_on = :day, status = 'stopped' WHERE id = :id"),
@@ -477,7 +477,15 @@ def test_deleting_removes_everything_keeps_the_record_and_emails_owners(migrated
     assert client.get("/admin").status_code == 200
 
 
-def test_privacy_policy_promises_the_deletion_periods(migrated_db):
+def test_privacy_policy_shows_the_figures_from_the_settings(migrated_db, monkeypatch):
+    keeping = get_settings().privacy
     page = new_client().get("/privacy").text
-    days = get_settings().admin.delete_after_left_days
-    assert f"{days} days later" in page and "within 30 days" in page and "5 years" in page
+    assert f"within {keeping.delete_after_request_days} days" in page
+    assert f"{keeping.delete_after_left_days} days later" in page
+    assert f"{keeping.keep_payment_records_years} years" in page
+    assert f"up to {keeping.backup_days} days" in page
+    changed = keeping.model_copy(update={"delete_after_left_days": 120, "backup_days": 14})
+    settings = get_settings().model_copy(update={"privacy": changed})
+    monkeypatch.setattr(web, "get_settings", lambda: settings)
+    page = new_client().get("/privacy").text
+    assert "120 days later" in page and "up to 14 days" in page

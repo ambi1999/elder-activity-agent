@@ -47,11 +47,11 @@
 <h2>7. How long we keep it</h2>
 <p>We keep only what {{ product }} needs, for as long as a household uses it.</p>
 <ul>
-  <li><b>If you ask us to delete a household's information,</b> we delete it within 30 days.</li>
-  <li><b>When a household leaves {{ product }},</b> we delete its information {{ keep_days }} days later, in case you change your mind. Until then, no alerts are sent.</li>
+  <li><b>If you ask us to delete a household's information,</b> we delete it within {{ keeping.delete_after_request_days }} days.</li>
+  <li><b>When a household leaves {{ product }},</b> we delete its information {{ keeping.delete_after_left_days }} days later, in case you change your mind. Until then, no alerts are sent.</li>
   <li><b>Deleting</b> removes the people, phones, readings, alerts and contacts, and the accounts of people who belong to no other household. We keep a short record that it was deleted, and when.</li>
-  <li><b>Payment records</b> are kept for 5 years, as Australian tax law requires.</li>
-  <li><b>Backups:</b> deleted information can remain in our database provider's backups for up to 7 days, until they are replaced.</li>
+  <li><b>Payment records</b> are kept for {{ keeping.keep_payment_records_years }} years, as Australian tax law requires.</li>
+  <li><b>Backups:</b> deleted information can remain in our database provider's backups for up to {{ keeping.backup_days }} days, until they are replaced.</li>
 </ul>
 
 <h2>8. Your choices and rights</h2>
