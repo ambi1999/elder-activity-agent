@@ -475,6 +475,7 @@ def _legal_context(title: str) -> dict[str, Any]:
         "version": legal.TERMS_VERSION,
         "price": legal.PILOT_PRICE,
         "support": get_settings().admin.support_email,
+        "keeping": get_settings().privacy,  # how long information is kept (config/settings.toml [privacy])
     }
 
 

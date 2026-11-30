@@ -5,7 +5,9 @@
 {% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
 {% if error %}<p class="banner red" role="alert">{{ error }}</p>{% endif %}
 <div class="card">
-  <div class="row"><span>Status</span><b>{{ "Stopped" if household.stopped else "Active" }}</b></div>
+  <div class="row"><span>Status</span><b>{{ "Left" if household.left else ("Stopped" if household.stopped else "Active") }}</b></div>
+  {% if household.left %}<div class="row"><span>Left on</span><b>{{ household.left_on.strftime("%-d %b %Y") }}</b></div>
+  <div class="row"><span>Delete due</span><b>{{ household.delete_on(settings).strftime("%-d %b %Y") }}{% if household.delete_due(today, settings) %} (now){% endif %}</b></div>{% endif %}
   <div class="row"><span>Paid until</span><b>{% if household.paid_until %}{{ household.paid_until.strftime("%-d %b %Y") }}{% if household.overdue(today) %} (overdue){% endif %}{% else %}Not recorded{% endif %}</b></div>
 </div>
 
@@ -34,7 +36,16 @@
   <button class="btn" type="submit">Save</button>
 </form>
 
-{% if household.stopped %}
+{% if household.left %}
+<h2>Undo "left"</h2>
+<form method="post" action="/admin/households/{{ household.id }}/rejoined">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="muted small">Use this if the family is staying after all. Nothing is due for deletion any more. It stays stopped: resume it afterwards. Owners aren't emailed.</p>
+  <div class="field"><label for="note-rejoined">Note</label>
+    <input id="note-rejoined" name="note" maxlength="500" required placeholder="e.g. changed their mind, paid again"></div>
+  <button class="btn secondary" type="submit">Undo "left"</button>
+</form>
+{% elif household.stopped %}
 <h2>Resume</h2>
 <form method="post" action="/admin/households/{{ household.id }}/resume">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -54,6 +65,29 @@
   <button class="btn secondary" type="submit">Stop this household</button>
 </form>
 {% endif %}
+
+{% if not household.left %}
+<h2>Left the service</h2>
+<form method="post" action="/admin/households/{{ household.id }}/left">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="banner amber"><b>For a family that has ended the service.</b><p>It is stopped (no alerts), its owners are emailed, and it shows as "Delete due" in {{ settings.privacy.delete_after_left_days }} days, when you delete it. Nothing is deleted by itself.</p></div>
+  <div class="field"><label for="note-left">Note</label>
+    <input id="note-left" name="note" maxlength="500" required placeholder="e.g. cancelled by email on 1 Dec"></div>
+  <div class="field"><label class="choice"><input type="checkbox" name="confirm" value="yes" required> I understand alerts stop and its information will be deleted in {{ settings.privacy.delete_after_left_days }} days</label></div>
+  <button class="btn secondary" type="submit">Record that it left</button>
+</form>
+{% endif %}
+
+<h2>Delete</h2>
+<form method="post" action="/admin/households/{{ household.id }}/delete">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="banner red"><b>Deletes this household and everything about it. This can't be undone.</b><p>Its people, phones, readings, alerts and contacts, and members' accounts that belong to no other household. Phones connected to it stop working. Owners are emailed. The history below stays, with the household's name, as the record. Use it when the family asks (within {{ settings.privacy.delete_after_request_days }} days, as the privacy policy promises), or when deletion is due.</p></div>
+  <div class="field"><label for="note-delete">Note</label>
+    <input id="note-delete" name="note" maxlength="500" required placeholder="e.g. asked by email on 2 Dec"></div>
+  <div class="field"><label for="confirm-name">Type the household's name to confirm: <b>{{ household.name }}</b></label>
+    <input id="confirm-name" name="confirm_name" maxlength="60" required autocomplete="off"></div>
+  <button class="btn danger" type="submit">Delete this household</button>
+</form>
 
 <h2>History</h2>
 {% if events %}

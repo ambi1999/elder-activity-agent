@@ -8,7 +8,7 @@ and a phone connected. Run from the project folder; it uses DATABASE_URL from
   uv run --env-file .env python scripts/household.py add-phone --person PERSON_ID --name "Mum's phone"
   uv run --env-file .env python scripts/household.py list
   uv run --env-file .env python scripts/household.py revoke DEVICE_ID
-  uv run --env-file .env python scripts/household.py delete HOUSEHOLD_ID
+  uv run --env-file .env python scripts/household.py delete HOUSEHOLD_ID --note "asked by email"
 
 Alerts (step C, ADR 0026):
 
@@ -147,20 +147,27 @@ def _revoke(args: argparse.Namespace) -> None:
 
 
 def _delete(args: argparse.Namespace) -> None:
-    household_id = _uuid(args.household_id, "household")
+    """Delete a household as the admin page does (ADR 0034): recorded with the note, owners emailed."""
     with db.get_engine().begin() as conn:
-        household = households.find_household(conn, household_id)
-        if household is None:
-            sys.exit("No household with that ID. Run 'list' to see them.")
-        counts = households.count_household_data(conn, household_id)
+        household = _admin_household(conn, args.household_id)
+        counts = households.count_household_data(conn, household.id)
         print(
             f"This permanently deletes {household.name!r}: {counts['people']} person(s), "
             f"{counts['phones']} phone(s) and {counts['data_rows']} stored data row(s)."
         )
         if not args.yes and input(f"Type the household name ({household.name}) to confirm: ") != household.name:
             sys.exit("Not deleted.")
-        households.delete_household(conn, household_id)
-    print("Deleted.")
+        owners = admin.owner_emails(conn, household.id)
+        try:
+            users = admin.delete_household(
+                conn, household, args.note, CLI, datetime.now(UTC), keep_users=admin.admin_emails()
+            )
+        except ValueError as err:
+            sys.exit(str(err))
+    product, people = get_brand().product.name, " and ".join(household.people) or household.name
+    message = messages.household_deleted(product, people)
+    sent = [address for address in owners if get_notifiers()["email"].send(address, message)]
+    print(f"Deleted, with {users} account(s). Emailed {len(sent)} of {len(owners)} owner(s).")
 
 
 def _time(value: str) -> time:
@@ -401,6 +408,7 @@ def main() -> None:
 
     delete = commands.add_parser("delete", help="delete a household and everything about it")
     delete.add_argument("household_id", help="the household ID shown by 'list'")
+    delete.add_argument("--note", required=True, help='why, kept in the admin history, e.g. "asked by email"')
     delete.add_argument("--yes", action="store_true", help="don't ask for confirmation (for scripts)")
     delete.set_defaults(run=_delete)
 

@@ -152,6 +152,32 @@ def household_stopped(product: str, people: str, support_email: str) -> Message:
     )
 
 
+def household_left(product: str, people: str, delete_on: str, support_email: str) -> Message:
+    """The email to a household's owners when an admin records that it has left (ADR 0034)."""
+    return Message(
+        subject=f"{product} has ended for {people}",
+        text=(
+            f"The {product} service for {people} has ended. No alerts are sent any more: please make other "
+            f"arrangements to check on {people}. You can still sign in and look until {delete_on}, when we "
+            f"delete the household and its information.\n\nTo keep it or to come back before then, "
+            f"{_contact(support_email)}."
+        ),
+    )
+
+
+def household_deleted(product: str, people: str) -> Message:
+    """The email to a household's owners when an admin deletes it (ADR 0034)."""
+    return Message(
+        subject=f"{product}: {people}'s information has been deleted",
+        text=(
+            f"As promised in our privacy policy, the {product} household for {people} and its information "
+            "have been deleted: the people, phones, readings, alerts and contacts. Phones connected to it no "
+            "longer send anything, and accounts that belonged only to this household have been removed. "
+            "We keep a short record that it was deleted, and payment records as the law requires."
+        ),
+    )
+
+
 def household_resumed(product: str, people: str) -> Message:
     """The email to a household's owners when an admin restarts it (ADR 0032)."""
     return Message(

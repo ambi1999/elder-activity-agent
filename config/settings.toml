@@ -140,3 +140,31 @@ recent_signin_hours = 12
 # resumed. Empty: the email says to contact the person who set up their account.
 # Override with ADMIN__SUPPORT_EMAIL. Allowed: empty or an email address.
 support_email = ""
+
+[privacy]
+# How long information is kept (ADR 0034). The privacy policy (/privacy) shows
+# these figures, so they are promises to customers:
+#   - after changing any of them, change TERMS_VERSION in app/legal.py to the
+#     date of the change, so every user is asked to agree again;
+#   - ask the lawyer before shortening or lengthening them.
+# Each can also be set with an environment variable, e.g. PRIVACY__BACKUP_DAYS.
+
+# When a family asks for its information to be deleted, we delete it within
+# this many days. The admin deletes it on the household's admin page.
+# Allowed: 1 to 30 (Australian privacy law expects deletion without delay).
+delete_after_request_days = 30
+
+# When a household leaves the service, its information is deleted this many
+# days later. The admin list shows it as "Delete due" from then; the admin
+# deletes it (nothing is deleted by itself). Allowed: 30 to 365.
+delete_after_left_days = 90
+
+# Payment records (the paid-until notes in the admin history) are kept this
+# many years, as Australian tax law requires business records to be kept for
+# at least 5. Allowed: 5 to 10.
+keep_payment_records_years = 5
+
+# Deleted information can stay in the database provider's backups for up to
+# this many days. Keep it at least as long as Neon's restore window for your
+# plan (Neon console, project Settings). Allowed: 1 to 35.
+backup_days = 7

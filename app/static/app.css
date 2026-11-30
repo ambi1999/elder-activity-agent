@@ -122,6 +122,7 @@ a.item:hover { background: var(--surface); }
 .btn { display: flex; align-items: center; justify-content: center; min-height: var(--tap); width: 100%; border-radius: 12px; border: 2px solid var(--primary);
   background: var(--primary); color: var(--on-primary); font-weight: 600; cursor: pointer; text-decoration: none; margin: 10px 0; padding: 0 16px; }
 .btn.secondary { background: transparent; color: var(--text); border-color: var(--line); }
+.btn.danger { background: var(--red-bg); color: var(--red); border-color: var(--red); }
 .field { margin-bottom: 14px; }
 .field label { display: block; font-weight: 600; margin-bottom: 4px; }
 .field input { width: 100%; min-height: var(--tap); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--card); }

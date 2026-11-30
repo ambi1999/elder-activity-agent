@@ -10,7 +10,11 @@ What an admin can do, each recorded in ``admin_events`` with their note:
 - record the date a household has paid until (a record only: nothing stops by itself);
 - stop a household (members can look but not change anything, no alerts are
   sent, owners are emailed) and resume it;
-- create a family: a household, its person and an invited owner.
+- create a family: a household, its person and an invited owner;
+- record that a household has left the service (it is stopped too, and shown
+  as "Delete due" ``privacy.delete_after_left_days`` later), or undo that;
+- delete a household and everything about it, when it asks or when deletion is
+  due (ADR 0034). Its admin history stays, with its name, as the record.
 
 The pages are in app/web_admin.py; this module has the database work.
 """
@@ -19,12 +23,12 @@ import os
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from app import auth
+from app import auth, households
 from app.settings import Settings
 
 ACTIVE, STOPPED = "active", "stopped"
@@ -71,15 +75,32 @@ class HouseholdRow:
     people: list[str]
     owners: list[str]  # owners' email addresses
     last_data_at: datetime | None
+    left_on: date | None = None
 
     @property
     def stopped(self) -> bool:
         """Whether an admin has stopped this household."""
         return self.status == STOPPED
 
+    @property
+    def left(self) -> bool:
+        """Whether an admin has recorded that this household left the service."""
+        return self.left_on is not None
+
     def overdue(self, today: date) -> bool:
         """Whether its paid-until date has passed (shown, never acted on by itself)."""
         return self.paid_until is not None and self.paid_until < today
+
+    def delete_on(self, settings: Settings) -> date | None:
+        """The day its information is due to be deleted, if it has left (ADR 0034)."""
+        if self.left_on is None:
+            return None
+        return self.left_on + timedelta(days=settings.privacy.delete_after_left_days)
+
+    def delete_due(self, today: date, settings: Settings) -> bool:
+        """Whether it left long enough ago that its information should now be deleted."""
+        due = self.delete_on(settings)
+        return due is not None and due <= today
 
 
 def _like(search: str) -> str:
@@ -89,13 +110,17 @@ def _like(search: str) -> str:
 
 
 def list_households(conn: Connection, search: str = "") -> list[HouseholdRow]:
-    """Every household, or those whose name, person or member matches ``search``; stopped and overdue first."""
+    """Every household, or those whose name, person or member matches ``search``.
+
+    Households that have left come first (oldest first, so deletions due are at the
+    top), then stopped, then by paid-until date.
+    """
     rows = conn.execute(
         text(r"""
             SELECT h.id, h.name, h.status, h.paid_until,
                    coalesce(array_agg(DISTINCT p.display_name) FILTER (WHERE p.id IS NOT NULL), '{}'),
                    coalesce(array_agg(DISTINCT u.email) FILTER (WHERE m.role = 'owner'), '{}'),
-                   max(d.last_seen_at)
+                   max(d.last_seen_at), h.left_on
             FROM households h
             LEFT JOIN people p ON p.household_id = h.id
             LEFT JOIN devices d ON d.person_id = p.id AND d.status = 'active'
@@ -107,11 +132,11 @@ def list_households(conn: Connection, search: str = "") -> list[HouseholdRow]:
                 OR bool_or(lower(p.display_name) LIKE :search ESCAPE '\')
                 OR bool_or(u.email LIKE :search ESCAPE '\')
                 OR bool_or(lower(u.display_name) LIKE :search ESCAPE '\')
-            ORDER BY h.status DESC, h.paid_until NULLS LAST, lower(h.name)
+            ORDER BY h.left_on NULLS LAST, h.status DESC, h.paid_until NULLS LAST, lower(h.name)
         """),
         {"search": _like(search), "everything": not search.strip()},
     ).all()
-    return [HouseholdRow(r[0], r[1], r[2], r[3], sorted(r[4]), sorted(r[5]), r[6]) for r in rows]
+    return [HouseholdRow(r[0], r[1], r[2], r[3], sorted(r[4]), sorted(r[5]), r[6], r[7]) for r in rows]
 
 
 def find_household(conn: Connection, household_id: uuid.UUID) -> HouseholdRow | None:
@@ -242,3 +267,113 @@ def record_created(conn: Connection, household: HouseholdRow, note: str, admin: 
         ValueError: If the note is missing or too long.
     """
     _record(conn, household, admin, "created", "", check_note(note), now)
+
+
+def mark_left(
+    conn: Connection, household: HouseholdRow, note: str, admin: str, now: datetime, settings: Settings
+) -> bool:
+    """Record that a household has left the service today. It is stopped too, so no alerts are sent.
+
+    Returns:
+        False if it had already left (nothing changed or recorded).
+
+    Raises:
+        ValueError: If the note is missing or too long.
+    """
+    note = check_note(note)
+    today = now.date()
+    changed = conn.execute(
+        text("UPDATE households SET left_on = :today, status = :stopped WHERE id = :id AND left_on IS NULL"),
+        {"today": today, "stopped": STOPPED, "id": household.id},
+    ).rowcount
+    if not changed:
+        return False
+    due = today + timedelta(days=settings.privacy.delete_after_left_days)
+    detail = f"left on {today.isoformat()}; delete due {due.isoformat()}"
+    _record(conn, household, admin, "left", detail, note, now)
+    return True
+
+
+def undo_left(conn: Connection, household: HouseholdRow, note: str, admin: str, now: datetime) -> bool:
+    """Undo "left": the household stays, and stays stopped until it's resumed.
+
+    Returns:
+        False if it hadn't left (nothing changed or recorded).
+
+    Raises:
+        ValueError: If the note is missing or too long.
+    """
+    note = check_note(note)
+    changed = conn.execute(
+        text("UPDATE households SET left_on = NULL WHERE id = :id AND left_on IS NOT NULL"), {"id": household.id}
+    ).rowcount
+    if not changed:
+        return False
+    _record(conn, household, admin, "rejoined", "", note, now)
+    return True
+
+
+def delete_household(
+    conn: Connection,
+    household: HouseholdRow,
+    note: str,
+    admin: str,
+    now: datetime,
+    keep_users: frozenset[str] = frozenset(),
+) -> int:
+    """Delete a household and everything about it (ADR 0034). This cannot be undone.
+
+    Its people, phones (whose tokens stop working), readings, alerts, contacts and
+    memberships go, through the database's cascades. Members who then belong to no
+    household are deleted too, except addresses in ``keep_users`` (the admins).
+    A "deleted" event is recorded first; it and the household's earlier events stay,
+    with the household's name, as the record of what was done.
+
+    Returns:
+        How many user accounts were deleted with it.
+
+    Raises:
+        ValueError: If the note is missing or too long.
+    """
+    note = check_note(note)
+    counts = households.count_household_data(conn, household.id)
+    detail = f"{counts['people']} person(s), {counts['phones']} phone(s), {counts['data_rows']} data row(s)"
+    _record(conn, household, admin, "deleted", detail, note, now)
+    members = [
+        row[0]
+        for row in conn.execute(text("SELECT user_id FROM members WHERE household_id = :id"), {"id": household.id})
+    ]
+    households.delete_household(conn, household.id)
+    if not members:
+        return 0
+    return conn.execute(
+        text("""
+            DELETE FROM users u
+            WHERE u.id = ANY(:ids)
+              AND NOT EXISTS (SELECT 1 FROM members m WHERE m.user_id = u.id)
+              AND NOT (lower(u.email) = ANY(:keep))
+        """),
+        {"ids": members, "keep": sorted(keep_users) or [""]},
+    ).rowcount
+
+
+@dataclass(frozen=True)
+class Deleted:
+    """The record kept of a deleted household."""
+
+    created_at: datetime
+    admin_email: str
+    household_name: str
+    detail: str
+    note: str
+
+
+def deleted_households(conn: Connection) -> list[Deleted]:
+    """The record of every deleted household, newest first, for the admin list."""
+    rows = conn.execute(
+        text("""
+            SELECT created_at, admin_email, household_name, detail, note FROM admin_events
+            WHERE action = 'deleted' ORDER BY created_at DESC
+        """)
+    ).all()
+    return [Deleted(*row) for row in rows]
