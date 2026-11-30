@@ -13,6 +13,7 @@ Two more reasons to move: the repository may become private, where Actions minut
 
 - **cron-job.org calls the endpoint every 5 minutes.** It's free, schedules to the minute, sends a `POST` with the `Authorization: Bearer <JOBS_TOKEN>` header, keeps a run history and emails on failures.
 - **GitHub Actions stays as an hourly backup** (`17 * * * *`), and for the **Run workflow** button. Until cron-job.org is set up, the workflow keeps its 5-minute schedule.
+- *Update 2026-11-30:* cron-job.org runs (200 every 5 minutes), and the workflow is now hourly. Every call from cron-job.org got **429 Too Many Requests** from Render while the free service was asleep, without reaching the app; after a deploy woke it, the calls succeeded and kept it awake. So if the service is ever restarted or put to sleep, the check stops until something else wakes it: a visitor, a deploy or this hourly workflow. The failure emails show when that happens. A paid instance, which never sleeps, removes the gap.
 - **One check at a time.** `check_all` takes a Postgres transaction-level advisory lock (`pg_try_advisory_xact_lock`). A run that finds it taken does nothing and reports `skipped: 1`; the next run catches up. The lock is released whenever the run's transaction ends, so a failed run can't leave it held.
 - `JOBS_TOKEN` is the same value in Render, the GitHub secret and cron-job.org. It only starts a check, which is harmless to repeat.
 
