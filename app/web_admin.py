@@ -12,10 +12,14 @@ Pages:
     POST /admin/households/{id}/paid-until       record the last day paid for
     POST /admin/households/{id}/stop             stop it (needs "confirm"); owners are emailed
     POST /admin/households/{id}/resume           restart it; owners are emailed
+    POST /admin/households/{id}/left             record that it left (needs "confirm"); stopped, owners emailed
+    POST /admin/households/{id}/rejoined         undo "left" (it stays stopped until resumed)
+    POST /admin/households/{id}/delete           delete it and everything about it (needs its name typed);
+                                                 owners are emailed (ADR 0034)
     GET  /admin/families/new                     form;  POST  create a household, its person and its owner
 """
 
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, Response
@@ -34,6 +38,9 @@ DONE = {
     "resumed": "Resumed. Its owners have been emailed.",
     "created": "Family created. The owner has been emailed a sign-in link.",
     "unchanged": "Nothing changed: it already had that status.",
+    "left": "Recorded as left and stopped. Its owners have been emailed.",
+    "rejoined": "No longer recorded as left. It is still stopped: resume it when it should get alerts again.",
+    "deleted": "Household deleted. Its owners have been emailed.",
 }
 
 
@@ -85,20 +92,35 @@ def _today() -> date:
     return utc_now().date()
 
 
+def _people(household: admin.HouseholdRow) -> str:
+    """The household's people for an email, e.g. "Mum and Dad"."""
+    return " and ".join(household.people) or household.name
+
+
 # ---------------------------------------------------------------------------
 # Households
 # ---------------------------------------------------------------------------
 
 
 @router.get("/admin", response_class=HTMLResponse, include_in_schema=False)
-def admin_home(request: Request, q: str = "") -> Response:
-    """Every household, stopped and overdue first; search by name or email."""
+def admin_home(request: Request, q: str = "", done: str = "") -> Response:
+    """Every household, left (deletion due) and stopped first; search by name or email; deleted households."""
     found = _admin(request)
     if isinstance(found, Response):
         return found
     with db.get_engine().connect() as conn:
         rows = admin.list_households(conn, q)
-    context = {"title": "Admin", "tab": "admin", "rows": rows, "q": q, "today": _today()}
+        deleted = admin.deleted_households(conn)
+    context = {
+        "title": "Admin",
+        "tab": "admin",
+        "rows": rows,
+        "deleted": deleted,
+        "q": q,
+        "today": _today(),
+        "settings": get_settings(),
+        "notice": DONE.get(done, ""),
+    }
     return render(request, "admin.html", context, found)
 
 
@@ -134,6 +156,7 @@ def _household_page(
         "events": events,
         "today": _today(),
         "now": utc_now(),
+        "settings": get_settings(),
         "notice": notice,
         "error": error,
     }
@@ -204,6 +227,9 @@ def _change_status(
     if not confirmed:
         error = "Tick the box to confirm: stopping means no alerts are sent for this household."
         return _household_page(request, session, household, error=error, status=400)
+    if status == admin.ACTIVE and household.left:
+        error = 'This household has left. Undo "left" first, then resume it.'
+        return _household_page(request, session, household, error=error, status=400)
     try:
         with db.get_engine().begin() as conn:
             changed = admin.set_status(conn, household, status, note, session.user.email, utc_now())
@@ -213,7 +239,7 @@ def _change_status(
     if not changed:
         return go(f"/admin/households/{household.id}?done=unchanged")
     # Owners are always told: a silent stop could leave a family thinking someone is still watching.
-    product, people = get_brand().product.name, " and ".join(household.people) or household.name
+    product, people = get_brand().product.name, _people(household)
     message = (
         messages.household_stopped(product, people, get_settings().admin.support_email)
         if status == admin.STOPPED
@@ -222,6 +248,98 @@ def _change_status(
     for address in owners:
         background.add_task(_send, address, message)
     return go(f"/admin/households/{household.id}?done={'stopped' if status == admin.STOPPED else 'resumed'}")
+
+
+# ---------------------------------------------------------------------------
+# Leaving, and deleting (ADR 0034)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/admin/households/{household_id}/left", response_class=HTMLResponse, include_in_schema=False)
+def admin_left(
+    request: Request,
+    background: BackgroundTasks,
+    household_id: str,
+    csrf: str = Form(""),
+    note: str = Form(""),
+    confirm: str = Form(""),
+) -> Response:
+    """Record that the household has left: it is stopped, and shown as "Delete due" later. Owners are emailed."""
+    found = _household(request, household_id)
+    if isinstance(found, Response):
+        return found
+    session, household = found
+    if (problem := _form_refused(request, session, csrf)) is not None:
+        return problem
+    if confirm != "yes":
+        error = "Tick the box to confirm: leaving stops alerts, and the information is deleted later."
+        return _household_page(request, session, household, error=error, status=400)
+    settings = get_settings()
+    try:
+        with db.get_engine().begin() as conn:
+            changed = admin.mark_left(conn, household, note, session.user.email, utc_now(), settings)
+            owners = admin.owner_emails(conn, household.id)
+    except ValueError as err:
+        return _household_page(request, session, household, error=str(err), status=400)
+    if not changed:
+        return go(f"/admin/households/{household.id}?done=unchanged")
+    delete_on = _today() + timedelta(days=settings.admin.delete_after_left_days)
+    message = messages.household_left(
+        get_brand().product.name, _people(household), delete_on.strftime("%-d %B %Y"), settings.admin.support_email
+    )
+    for address in owners:
+        background.add_task(_send, address, message)
+    return go(f"/admin/households/{household.id}?done=left")
+
+
+@router.post("/admin/households/{household_id}/rejoined", response_class=HTMLResponse, include_in_schema=False)
+def admin_rejoined(request: Request, household_id: str, csrf: str = Form(""), note: str = Form("")) -> Response:
+    """Undo "left": nothing is due for deletion. It stays stopped until resumed."""
+    found = _household(request, household_id)
+    if isinstance(found, Response):
+        return found
+    session, household = found
+    if (problem := _form_refused(request, session, csrf)) is not None:
+        return problem
+    try:
+        with db.get_engine().begin() as conn:
+            changed = admin.undo_left(conn, household, note, session.user.email, utc_now())
+    except ValueError as err:
+        return _household_page(request, session, household, error=str(err), status=400)
+    return go(f"/admin/households/{household.id}?done={'rejoined' if changed else 'unchanged'}")
+
+
+@router.post("/admin/households/{household_id}/delete", response_class=HTMLResponse, include_in_schema=False)
+def admin_delete(
+    request: Request,
+    background: BackgroundTasks,
+    household_id: str,
+    csrf: str = Form(""),
+    note: str = Form(""),
+    confirm_name: str = Form(""),
+) -> Response:
+    """Delete the household and everything about it, after its name is typed. Owners are emailed."""
+    found = _household(request, household_id)
+    if isinstance(found, Response):
+        return found
+    session, household = found
+    if (problem := _form_refused(request, session, csrf)) is not None:
+        return problem
+    if confirm_name.strip() != household.name:
+        error = f"Type the household's name exactly ({household.name}) to delete it."
+        return _household_page(request, session, household, error=error, status=400)
+    try:
+        with db.get_engine().begin() as conn:
+            owners = admin.owner_emails(conn, household.id)
+            admin.delete_household(
+                conn, household, note, session.user.email, utc_now(), keep_users=admin.admin_emails()
+            )
+    except ValueError as err:
+        return _household_page(request, session, household, error=str(err), status=400)
+    message = messages.household_deleted(get_brand().product.name, _people(household))
+    for address in owners:
+        background.add_task(_send, address, message)
+    return go("/admin?done=deleted")
 
 
 # ---------------------------------------------------------------------------

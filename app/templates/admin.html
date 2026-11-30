@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% import "_icons.html" as icon %}
 {% block content %}
-{# ADR 0032: the paid pilot's admin list. Stopped and overdue households come first. Nothing stops by itself. #}
+{# ADR 0032, 0034: the paid pilot's admin list. Left (deletion due) and stopped households come first.
+   Nothing stops or is deleted by itself. #}
+{% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
 <form method="get" action="/admin" class="field" role="search">
   <label for="q">Search by household, person, name or email</label>
   <input id="q" name="q" value="{{ q }}" maxlength="100" placeholder="e.g. daughter@example.com">
@@ -10,17 +12,26 @@
 {% if rows %}
 <ul class="list">
   {% for h in rows %}
-  {% set level = "red" if h.stopped else ("amber" if h.overdue(today) else "green") %}
-  {% set words = "Stopped" if h.stopped else ("Overdue" if h.overdue(today) else "Active") %}
+  {% if h.delete_due(today, settings) %}{% set level, words = "red", "Delete due" %}
+  {% elif h.left %}{% set level, words = "amber", "Left" %}
+  {% elif h.stopped %}{% set level, words = "red", "Stopped" %}
+  {% elif h.overdue(today) %}{% set level, words = "amber", "Overdue" %}
+  {% else %}{% set level, words = "green", "Active" %}{% endif %}
   <li><a class="item" href="/admin/households/{{ h.id }}">
     {{ icon.badge(level, words) }}
     <span class="grow"><b>{{ h.name }}</b>
       <small>{{ words }} · {{ h.people | join(", ") or "no person yet" }} · {{ h.owners | join(", ") or "no owner" }}</small>
-      <small>{% if h.paid_until %}Paid until {{ h.paid_until.strftime("%-d %b %Y") }}{% else %}No paid-until date{% endif %}</small></span>
+      <small>{% if h.left %}Left {{ h.left_on.strftime("%-d %b %Y") }} · delete due {{ h.delete_on(settings).strftime("%-d %b %Y") }}{% elif h.paid_until %}Paid until {{ h.paid_until.strftime("%-d %b %Y") }}{% else %}No paid-until date{% endif %}</small></span>
     {{ icon.chev() }}
   </a></li>
   {% endfor %}
 </ul>
 {% else %}<div class="card empty">{{ "No household matches." if q else "No households yet." }}</div>{% endif %}
-<p class="muted small">Overdue means the paid-until date has passed. Nothing stops by itself: stop a household on its page.</p>
+<p class="muted small">Overdue means the paid-until date has passed. Delete due means it left {{ settings.admin.delete_after_left_days }} or more days ago. Nothing stops or is deleted by itself: do it on the household's page.</p>
+{% if deleted %}
+<h2>Deleted households</h2>
+<ul class="list">
+  {% for d in deleted %}<li class="item"><span class="grow"><b>{{ d.household_name }}</b><small>Deleted {{ d.created_at.strftime("%-d %b %Y") }} · {{ d.admin_email }} · {{ d.detail }}</small><small>{{ d.note }}</small></span></li>{% endfor %}
+</ul>
+{% endif %}
 {% endblock %}

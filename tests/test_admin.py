@@ -1,10 +1,11 @@
-"""Admin pages for the paid pilot, and what a stopped household means (ADR 0032).
+"""Admin pages for the paid pilot, what a stopped household means (ADR 0032), and leaving and deleting (ADR 0034).
 
 Verifies: EA-FR-ADM-001, EA-FR-ADM-002, EA-FR-ADM-003, EA-FR-ADM-004, EA-FR-ADM-005, EA-FR-ADM-006,
-    EA-FR-ADM-007, EA-NFR-SEC-009
+    EA-FR-ADM-007, EA-FR-ADM-008, EA-FR-ADM-009, EA-NFR-SEC-009, EA-NFR-PRIV-006
 """
 
 import re
+import uuid
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -81,6 +82,9 @@ def admin_paths(f) -> list[tuple[str, str]]:
         ("post", f"/admin/households/{h}/paid-until"),
         ("post", f"/admin/households/{h}/stop"),
         ("post", f"/admin/households/{h}/resume"),
+        ("post", f"/admin/households/{h}/left"),
+        ("post", f"/admin/households/{h}/rejoined"),
+        ("post", f"/admin/households/{h}/delete"),
         ("post", "/admin/families/new"),
     ]
 
@@ -98,11 +102,14 @@ def test_admin_emails_are_trimmed_and_case_insensitive():
 
 def test_non_admins_get_not_found_on_every_admin_page(migrated_db, setup, notifiers):
     client, csrf = signed_in(migrated_db, setup["daughter"])
+    form = {"csrf": csrf, "note": "x", "confirm": "yes", "confirm_name": "Household of Mum"}
     for method, path in admin_paths(setup):
-        data = {"csrf": csrf, "note": "x", "confirm": "yes"} if method == "post" else None
+        data = form if method == "post" else None
         response = getattr(client, method)(path, data=data) if data else client.get(path)
         assert response.status_code == 404, path
     assert household_row(migrated_db, setup["household"]).status == "active"
+    with migrated_db.connect() as conn:
+        assert admin.find_household(conn, setup["household"]) is not None
     assert "/admin" not in client.get("/settings").text
 
 
@@ -329,3 +336,148 @@ def test_creating_a_family_checks_every_field(migrated_db, setup, notifiers):
     with migrated_db.connect() as conn:
         assert admin.list_households(conn, "family 5") == []
     assert notifiers["email"].sent == []
+
+
+# ---------- leaving and deleting (ADR 0034) ----------
+
+
+def left_on(engine, household_id):
+    with engine.connect() as conn:
+        return conn.execute(text("SELECT left_on FROM households WHERE id = :id"), {"id": household_id}).scalar_one()
+
+
+def test_delete_is_due_the_set_number_of_days_after_leaving():
+    settings = get_settings()
+    days = settings.admin.delete_after_left_days
+    row = admin.HouseholdRow(uuid.uuid4(), "H", "stopped", None, [], [], None, date(2027, 1, 1))
+    assert row.left and row.delete_on(settings) == date(2027, 1, 1) + timedelta(days=days)
+    assert not row.delete_due(date(2027, 1, 1) + timedelta(days=days - 1), settings)
+    assert row.delete_due(date(2027, 1, 1) + timedelta(days=days), settings)
+    staying = admin.HouseholdRow(uuid.uuid4(), "H", "active", None, [], [], None)
+    assert not staying.left and staying.delete_on(settings) is None and not staying.delete_due(date.max, settings)
+
+
+def test_leaving_needs_confirmation_and_a_note(migrated_db, setup, notifiers):
+    client, csrf = signed_in(migrated_db, setup["boss"])
+    path = f"/admin/households/{setup['household']}/left"
+    assert client.post(path, data={"csrf": csrf, "note": "cancelled"}).status_code == 400
+    assert client.post(path, data={"csrf": csrf, "note": "", "confirm": "yes"}).status_code == 400
+    assert client.post(path, data={"csrf": "wrong", "note": "cancelled", "confirm": "yes"}).status_code == 403
+    assert left_on(migrated_db, setup["household"]) is None
+    assert notifiers["email"].sent == []
+
+
+def test_leaving_stops_the_household_emails_owners_and_shows_when_to_delete(migrated_db, setup, notifiers):
+    client, csrf = signed_in(migrated_db, setup["boss"])
+    base = f"/admin/households/{setup['household']}"
+    response = client.post(f"{base}/left", data={"csrf": csrf, "note": "cancelled by email", "confirm": "yes"})
+    assert response.status_code == 303
+    assert response.headers["location"].endswith("done=left")
+    today = datetime.now(UTC).date()
+    assert left_on(migrated_db, setup["household"]) == today
+    assert household_row(migrated_db, setup["household"]).status == "stopped"
+    [(address, message)] = notifiers["email"].sent
+    assert address == "daughter@example.com"
+    due = today + timedelta(days=get_settings().admin.delete_after_left_days)
+    assert "has ended" in message.subject and due.strftime("%-d %B %Y") in message.text
+    [(action, detail, note, who)] = events(migrated_db, setup["household"])
+    assert (action, note, who) == ("left", "cancelled by email", ADMIN)
+    assert detail == f"left on {today.isoformat()}; delete due {due.isoformat()}"
+    listing = client.get("/admin").text
+    assert "Left" in listing and f"delete due {due.strftime('%-d %b %Y')}" in listing
+    again = client.post(f"{base}/left", data={"csrf": csrf, "note": "again", "confirm": "yes"})
+    assert again.headers["location"].endswith("done=unchanged")
+    assert len(notifiers["email"].sent) == 1
+
+
+def test_households_due_for_deletion_come_first(migrated_db, setup):
+    other, _, _ = make_person(migrated_db, "Dad")
+    long_ago = datetime.now(UTC).date() - timedelta(days=get_settings().admin.delete_after_left_days)
+    with migrated_db.begin() as conn:
+        conn.execute(
+            text("UPDATE households SET left_on = :day, status = 'stopped' WHERE id = :id"),
+            {"day": long_ago, "id": other},
+        )
+        rows = admin.list_households(conn)
+    assert rows[0].id == other
+    client, _ = signed_in(migrated_db, setup["boss"])
+    assert "Delete due" in client.get("/admin").text
+    assert "(now)" in client.get(f"/admin/households/{other}").text
+
+
+def test_undoing_left_keeps_it_stopped_and_resume_waits_for_it(migrated_db, setup, notifiers):
+    client, csrf = signed_in(migrated_db, setup["boss"])
+    base = f"/admin/households/{setup['household']}"
+    client.post(f"{base}/left", data={"csrf": csrf, "note": "cancelled", "confirm": "yes"})
+    blocked = client.post(f"{base}/resume", data={"csrf": csrf, "note": "paid"})
+    assert blocked.status_code == 400 and "Undo" in blocked.text
+    response = client.post(f"{base}/rejoined", data={"csrf": csrf, "note": "changed their mind"})
+    assert response.headers["location"].endswith("done=rejoined")
+    assert left_on(migrated_db, setup["household"]) is None
+    assert household_row(migrated_db, setup["household"]).status == "stopped"
+    assert client.post(f"{base}/resume", data={"csrf": csrf, "note": "paid"}).status_code == 303
+    assert household_row(migrated_db, setup["household"]).status == "active"
+    assert [e[0] for e in events(migrated_db, setup["household"])][:3] == ["resumed", "rejoined", "left"]
+    assert (
+        client.post(f"{base}/rejoined", data={"csrf": csrf, "note": "x"}).headers["location"].endswith("done=unchanged")
+    )
+
+
+def test_deleting_needs_the_name_typed_and_a_note(migrated_db, setup, notifiers):
+    client, csrf = signed_in(migrated_db, setup["boss"])
+    path = f"/admin/households/{setup['household']}/delete"
+    for form in [
+        {"csrf": csrf, "note": "asked", "confirm_name": "household of mum"},
+        {"csrf": csrf, "note": "asked", "confirm_name": ""},
+        {"csrf": csrf, "note": "", "confirm_name": "Household of Mum"},
+    ]:
+        assert client.post(path, data=form).status_code == 400, form
+    assert client.post(path, data={"csrf": "wrong", "note": "a", "confirm_name": "Household of Mum"}).status_code == 403
+    with migrated_db.connect() as conn:
+        assert admin.find_household(conn, setup["household"]) is not None
+    assert notifiers["email"].sent == []
+
+
+def test_deleting_removes_everything_keeps_the_record_and_emails_owners(migrated_db, setup, notifiers):
+    other, _, _ = make_person(migrated_db, "Dad")
+    nurse = make_user(migrated_db, "nurse@example.com", "Nurse", [(setup["household"], "viewer"), (other, "viewer")])
+    with migrated_db.begin() as conn:
+        auth.add_member(conn, setup["boss"].id, setup["household"], "viewer")  # an admin who is also a member
+    client, csrf = signed_in(migrated_db, setup["boss"])
+    base = f"/admin/households/{setup['household']}"
+    client.post(f"{base}/paid-until", data={"csrf": csrf, "paid_until": "2026-12-31", "note": "paid 5 AUD"})
+    response = client.post(
+        f"{base}/delete", data={"csrf": csrf, "note": "asked by email", "confirm_name": "Household of Mum"}
+    )
+    assert response.status_code == 303 and response.headers["location"] == "/admin?done=deleted"
+    with migrated_db.connect() as conn:
+        assert admin.find_household(conn, setup["household"]) is None
+        people = list(conn.execute(text("SELECT display_name FROM people")).scalars())
+        phones = list(conn.execute(text("SELECT name FROM devices")).scalars())
+        readings = conn.execute(
+            text("SELECT count(*) FROM device_events e JOIN devices d ON d.id = e.device_id WHERE d.name <> :dad"),
+            {"dad": "Dad's phone"},
+        ).scalar_one()
+        emails = set(conn.execute(text("SELECT email FROM users")).scalars())
+        record = conn.execute(
+            text("SELECT action, household_id, household_name FROM admin_events ORDER BY created_at")
+        ).all()
+    assert people == ["Dad"] and phones == ["Dad's phone"] and readings == 0  # only Dad's household remains
+    # Daughter and Son belonged only to Mum's household; the nurse and the admin stay.
+    assert emails == {ADMIN, nurse.email}
+    assert [(r[0], r[1], r[2]) for r in record] == [
+        ("paid_until", None, "Household of Mum"),
+        ("deleted", None, "Household of Mum"),
+    ]
+    assert sorted(address for address, _ in notifiers["email"].sent) == ["daughter@example.com"]
+    assert "has been deleted" in notifiers["email"].subjects[-1]
+    page = client.get("/admin?done=deleted").text
+    assert "Household deleted" in page and "Deleted households" in page and "asked by email" in page
+    # The admin was signed in throughout and still is.
+    assert client.get("/admin").status_code == 200
+
+
+def test_privacy_policy_promises_the_deletion_periods(migrated_db):
+    page = new_client().get("/privacy").text
+    days = get_settings().admin.delete_after_left_days
+    assert f"{days} days later" in page and "within 30 days" in page and "5 years" in page

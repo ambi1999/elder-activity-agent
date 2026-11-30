@@ -151,6 +151,7 @@ class AdminSettings(_Section):
 
     recent_signin_hours: int = Field(ge=1, le=72)
     support_email: str = Field(max_length=200, pattern=r"^([^@\s]+@[^@\s]+)?$")
+    delete_after_left_days: int = Field(ge=30, le=365)
 
     @property
     def recent_signin(self) -> timedelta:

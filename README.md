@@ -81,7 +81,7 @@ uv run --env-file .env python scripts/household.py create --name "Family 1" --pe
 uv run --env-file .env python scripts/household.py add-phone --person PERSON_ID --name "Mum's phone"
 uv run --env-file .env python scripts/household.py list
 uv run --env-file .env python scripts/household.py revoke DEVICE_ID
-uv run --env-file .env python scripts/household.py delete HOUSEHOLD_ID
+uv run --env-file .env python scripts/household.py delete HOUSEHOLD_ID --note "asked by email"
 ```
 
 Replace `PERSON_ID`, `DEVICE_ID` and `HOUSEHOLD_ID` with the IDs that `create` and `list` print. `delete` shows what will be removed and asks you to type the household's name: it permanently deletes the household's people, phones (their tokens stop working) and all their stored data.
@@ -157,12 +157,13 @@ uv run --env-file .env python scripts/household.py signin-link --email nurse@exa
 
   The link signs in as that user until it is used or expires, so treat it like a password.
 - **Security:** sign-in links work once, for `web.signin_link_minutes` (15), and are stored only as hashes; requests are limited per address and per network; sessions are server-side, in a `__Host-` cookie (Secure, HttpOnly, SameSite=Lax), last `web.session_days` (30) and end at once on Sign out; every form carries a CSRF token and must come from this site; pages have a strict Content Security Policy and are never cached.
-- **Admin (paid pilot, [ADR 0032](docs/adr/0032-paid-pilot-billed-by-hand.md)):** addresses in `ADMIN_EMAILS` see **Admin** in the menu (and under Settings): every household with its status and paid-until date, searchable by name or email; a household's people, members and history; **set paid until** (a record only: nothing stops automatically), **stop** (no alerts, no changes, members can still look, owners emailed) and **resume**; **create a family** (household, person, owner invited by email). Every action needs a note and is kept in the history. Admin pages need a sign-in within the last `admin.recent_signin_hours` (12). The same actions from the command line:
+- **Admin (paid pilot, [ADR 0032](docs/adr/0032-paid-pilot-billed-by-hand.md)):** addresses in `ADMIN_EMAILS` see **Admin** in the menu (and under Settings): every household with its status and paid-until date, searchable by name or email; a household's people, members and history; **set paid until** (a record only: nothing stops automatically), **stop** (no alerts, no changes, members can still look, owners emailed) and **resume**; **create a family** (household, person, owner invited by email); **record that a household left** (stopped, owners told the deletion date; shown as **Delete due** after `admin.delete_after_left_days`, 90) and **delete a household** (type its name; everything about it goes, owners emailed, its history stays under **Deleted households**; [ADR 0034](docs/adr/0034-leaving-and-deleting-households.md)). Nothing stops or is deleted by itself. Every action needs a note and is kept in the history. Admin pages need a sign-in within the last `admin.recent_signin_hours` (12). The same actions from the command line:
 
 ```bash
 uv run --env-file .env python scripts/household.py paid-until HOUSEHOLD_ID --date 2026-12-31 --note "paid 5 AUD by transfer"
 uv run --env-file .env python scripts/household.py stop HOUSEHOLD_ID --note "not paid"
 uv run --env-file .env python scripts/household.py resume HOUSEHOLD_ID --note "paid"
+uv run --env-file .env python scripts/household.py delete HOUSEHOLD_ID --note "asked by email"
 ```
 
 - **Terms and privacy ([ADR 0033](docs/adr/0033-terms-privacy-and-notices.md)):** `/terms` and `/privacy` are public, plain-English drafts (**a lawyer must review them before real customers**). Every user agrees once at their first visit (`/agree`); the version and time are recorded, and changing `TERMS_VERSION` in `app/legal.py` asks everyone again. Every page and email ends with "Wellness aid, not an emergency service. In an emergency, call 000." Set the company's ABN in `config/brand.toml` (`company.abn`) and the contact address with `ADMIN__SUPPORT_EMAIL`.

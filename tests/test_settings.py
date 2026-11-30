@@ -22,6 +22,7 @@ def test_default_settings_are_valid():
     assert settings.web.invite_link_expiry == timedelta(hours=72)
     assert settings.admin.recent_signin == timedelta(hours=12)
     assert settings.admin.support_email == ""
+    assert settings.admin.delete_after_left_days == 90
 
 
 def test_environment_overrides_the_file():
@@ -48,6 +49,7 @@ def test_sensor_list_can_come_from_the_environment():
         ({"WEB__SESSION_DAYS": "365"}, "web.session_days"),
         ({"ADMIN__RECENT_SIGNIN_HOURS": "0"}, "admin.recent_signin_hours"),
         ({"ADMIN__SUPPORT_EMAIL": "not an email"}, "admin.support_email"),
+        ({"ADMIN__DELETE_AFTER_LEFT_DAYS": "7"}, "admin.delete_after_left_days"),
     ],
 )
 def test_invalid_values_stop_the_app_and_name_the_setting(env, named):

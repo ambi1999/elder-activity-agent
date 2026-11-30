@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 # The date of the current terms and privacy policy, shown on both pages.
-TERMS_VERSION = "2026-11-29"
+TERMS_VERSION = "2026-11-30"
 
 # What a pilot household pays, as written in the terms. Changing it means a new TERMS_VERSION.
 PILOT_PRICE = "$5 a month"

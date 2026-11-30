@@ -37,7 +37,7 @@ Everything an admin did to a household (ADR 0032). Rows are only added, never ch
 | `household_id` | uuid | no | The household the action was about. Empty if it has since been deleted. |
 | `household_name` | text | yes | The household's name at the time, kept if the household is deleted. |
 | `admin_email` | text | yes | Email address of the admin who did it. |
-| `action` | text | yes | created, paid_until, stopped or resumed. |
+| `action` | text | yes | created, paid_until, stopped, resumed, left, rejoined or deleted. |
 | `detail` | text | yes | What changed, such as the new paid-until date. |
 | `note` | text | yes | The admin's reason, such as paid $5 by bank transfer on 1 Dec. |
 | `created_at` | timestamp with time zone | yes | When it happened. |
@@ -146,6 +146,7 @@ A family or care group. Everything else (people, phones, contacts, members) belo
 | `created_at` | timestamp with time zone | yes | When the household was created. |
 | `status` | text | yes | active, or stopped by an admin (for example, not paid): members can still look, but nothing can be changed and no alerts are sent. |
 | `paid_until` | date | no | Last day the household has paid for, entered by an admin after a payment. A record only: nothing stops automatically. Empty if never entered. |
+| `left_on` | date | no | Day an admin recorded that the household left the service (it is also stopped). Its information is deleted admin.delete_after_left_days later. Empty while it is a customer. |
 
 ## ingested_batches
 

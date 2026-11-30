@@ -151,7 +151,7 @@ Status: ✅ implemented · 🟡 planned · ⚪ accepted risk (see section 5)
 
 **Alerts stop arriving:** check cron-job.org's run history (every 5 minutes, status 200) and the hourly `check-alerts` workflow in GitHub Actions, then the service log for `check-alerts` lines and `Alert check failed`; a contact who gets nothing may be unconfirmed or in quiet hours (`household.py contacts`).
 
-**A family asks for their data to be deleted:** `scripts/household.py delete HOUSEHOLD_ID` removes the household, its people, phones (tokens stop working) and all their readings, events and summaries.
+**A family asks for their data to be deleted:** the admin deletes the household on its admin page (or `scripts/household.py delete HOUSEHOLD_ID --note ...`), within 30 days as the privacy policy promises. That removes the household, its people, phones (tokens stop working), all their readings, events, summaries, alerts and contacts, and members' accounts that belong to no other household; the admin history keeps a record with the household's name (ADR 0034).
 
 **A family account is compromised:** revoke its sessions and remove it from the household; check the household's audit log for changes to contacts and devices.
 

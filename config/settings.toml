@@ -140,3 +140,9 @@ recent_signin_hours = 12
 # resumed. Empty: the email says to contact the person who set up their account.
 # Override with ADMIN__SUPPORT_EMAIL. Allowed: empty or an email address.
 support_email = ""
+
+# A household that has left the service is shown as "Delete due" this many days
+# after the day it left, and the admin deletes it (nothing is deleted by itself).
+# The privacy policy promises this period, so changing it means a new
+# legal.TERMS_VERSION (ADR 0034). Allowed: 30 to 365.
+delete_after_left_days = 90

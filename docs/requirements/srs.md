@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document version** | 1.4 |
+| **Document version** | 1.5 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
-| **Date** | 2026-11-29 |
+| **Date** | 2026-11-30 |
 | **Owner** | Ambi |
 | **Structure** | Based on ISO/IEC/IEEE 29148:2018, tailored for an agile project; the same conventions as phone-sensor-logger's SRS |
 
@@ -962,13 +962,25 @@ When the admin resumes a stopped household, with a note, the service shall check
 
 Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
 
-The service shall record every admin action (creating a family, setting a paid-until date, stopping, resuming) with who did it, when and the note, shall show it on the household's admin page, and shall never change a recorded action.
+The service shall record every admin action (creating a family, setting a paid-until date, stopping, resuming, recording that a household left, undoing that, deleting) with who did it, when and the note, shall show it on the household's admin page, and shall never change a recorded action.
 
 #### EA-FR-ADM-007 Create a family
 
 Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
 
 The admin shall be able to create a household, its person and its owner in one form, optionally with a paid-until date; the owner shall be emailed an invitation with a sign-in link.
+
+#### EA-FR-ADM-008 A household leaves
+
+Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
+
+When the admin records, after confirming and with a note, that a household has left the service, the service shall stop it (EA-FR-ADM-004), email its owners that alerts have ended and the date its information will be deleted, and show it in the admin list as "Left" and, from `admin.delete_after_left_days` (90) days after it left, as "Delete due", first in the list. The service shall not delete anything by itself. The admin shall be able to undo "left", after which the household stays stopped until resumed; a household that has left can't be resumed (ADR 0034).
+
+#### EA-FR-ADM-009 Delete a household
+
+Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
+
+When the admin deletes a household, after typing its name and giving a note, the service shall delete its people, phones (whose tokens stop working), readings, alerts, contacts and memberships, and the accounts of members who belong to no other household (never an admin's), shall email its owners that it has been deleted, and shall keep the household's admin history with its name, listed under "Deleted households" (ADR 0034).
 
 ### 3.19 Terms, privacy and notices (LEG)
 
@@ -1131,6 +1143,12 @@ Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
 
 While `alerts.llm_explanations` is false (the default), the service shall explain every alert with its fixed template and send nothing to the AI service.
 
+#### EA-NFR-PRIV-006 How long information is kept
+
+Priority: Must | Release: B | Stories: - | Verification: T, I | Status: Implemented
+
+The privacy policy shall say that a household's information is deleted within 30 days of a request, and `admin.delete_after_left_days` (90) days after it leaves; that payment records are kept for 5 years; and that backups can hold deleted information for up to 7 days. The admin pages shall support keeping these promises (EA-FR-ADM-008, EA-FR-ADM-009); changing them means a new terms version (ADR 0034).
+
 #### EA-NFR-PRIV-004 Reviews shown only with permission
 
 Priority: Must | Release: B | Stories: - | Verification: T | Status: Proposed
@@ -1273,3 +1291,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.2 | 2026-11-29 | Lowest light and motion values kept per minute (EA-FR-ING-011); every table and column described, with a generated data dictionary (EA-NFR-MNT-004); alert check from cron-job.org with GitHub as an hourly backup, one check at a time (EA-FR-ALR-001, ADR 0031) |
 | 1.3 | 2026-11-29 | Admin for the paid pilot (3.18, EA-FR-ADM-001 to 007, EA-NFR-SEC-009): household list, paid-until dates, stopping and resuming households, creating families, history; ADR 0032 |
 | 1.4 | 2026-11-29 | Terms, privacy and notices (3.19, EA-FR-LEG-001 to 004): public terms and privacy pages, agreement recorded before using the app, "not an emergency service" on every page and email; the AI off by default (EA-NFR-PRIV-005); ADR 0033 |
+| 1.5 | 2026-11-30 | Leaving and deleting (EA-FR-ADM-008, EA-FR-ADM-009) and how long information is kept (EA-NFR-PRIV-006): a household that leaves is stopped and shown as "Delete due" after 90 days; the admin deletes households, keeping the history; ADR 0034 |
