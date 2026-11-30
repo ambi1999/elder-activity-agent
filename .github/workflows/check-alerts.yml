@@ -3,10 +3,10 @@
 # The main scheduler is cron-job.org, which calls POST /jobs/check-alerts every
 # 5 minutes. GitHub's schedule turned out to be far too unreliable for that: on
 # 24-25 November 2026 it ran 4 times in 27 hours instead of every 5 minutes.
-# Until cron-job.org is set up, this keeps asking GitHub for every 5 minutes
-# (best effort). Once cron-job.org runs, change the schedule below to hourly,
-# "17 * * * *", as a safety net only. Overlapping runs are harmless: the check
-# runs one at a time.
+# cron-job.org has run since 30 November 2026, so this runs hourly as a safety
+# net only. It also wakes a sleeping service, which cron-job.org's calls can't
+# (they get 429 from Render until the service is awake). Overlapping runs are
+# harmless: the check runs one at a time.
 #
 # Needs repository secrets RENDER_SERVICE_URL (already used by deploy) and
 # JOBS_TOKEN (the same value as JOBS_TOKEN on Render).
@@ -14,7 +14,7 @@ name: check-alerts
 
 on:
   schedule:
-    - cron: "*/5 * * * *" # change to "17 * * * *" (hourly backup) once cron-job.org is set up
+    - cron: "17 * * * *" # hourly backup; cron-job.org runs the check every 5 minutes
   workflow_dispatch: # "Run workflow" button, for trying it by hand
 
 permissions: {} # needs no access to the repository
