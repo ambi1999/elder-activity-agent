@@ -1,6 +1,7 @@
 """Adding a phone remotely with a one-time setup code or link (ADR 0035).
 
-Verifies: EA-FR-HH-003, EA-FR-HH-004, EA-FR-HH-005, EA-FR-HH-007, EA-FR-HH-008, EA-FR-HH-009, EA-FR-MAN-001
+Verifies: EA-FR-HH-003, EA-FR-HH-004, EA-FR-HH-005, EA-FR-HH-007, EA-FR-HH-008, EA-FR-HH-009, EA-FR-MAN-001,
+    EA-FR-BRD-004
 """
 
 import re
@@ -201,3 +202,22 @@ def test_app_links_are_served_once_the_fingerprint_is_set(migrated_db, monkeypat
     [statement] = new_client().get("/.well-known/assetlinks.json").json()
     assert statement["target"]["package_name"] == "au.com.techdatainnovate.elderactivity.sensor"
     assert statement["target"]["sha256_cert_fingerprints"] == [fingerprint]
+
+
+def test_app_links_name_the_family_app_too_once_its_fingerprint_is_set(migrated_db, monkeypatch):
+    """The family app (ADR 0037) opens this site full screen only when this file names it."""
+    phone, family = ":".join(["AB"] * 32), ":".join(["CD"] * 32)
+    pairing = main.settings.pairing.model_copy(update={"android_cert_sha256": phone})
+    family_app = main.settings.family_app.model_copy(update={"android_cert_sha256": family})
+    monkeypatch.setattr(main, "settings", main.settings.model_copy(update={"family_app": family_app}))
+    [only] = new_client().get("/.well-known/assetlinks.json").json()
+    assert only["target"] == {
+        "namespace": "android_app",
+        "package_name": "au.com.techdatainnovate.elderactivity",
+        "sha256_cert_fingerprints": [family],
+    }
+    assert only["relation"] == ["delegate_permission/common.handle_all_urls"]
+    both = main.settings.model_copy(update={"family_app": family_app, "pairing": pairing})
+    monkeypatch.setattr(main, "settings", both)
+    names = [s["target"]["package_name"] for s in new_client().get("/.well-known/assetlinks.json").json()]
+    assert names == ["au.com.techdatainnovate.elderactivity.sensor", "au.com.techdatainnovate.elderactivity"]

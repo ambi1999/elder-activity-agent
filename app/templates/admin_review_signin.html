@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+{# ADR 0037: a sign-in for Google Play's app review. Shown once; only hashes are stored. #}
+<p class="banner amber" role="status"><b>Copy these into Play Console now.</b> They aren't shown again. Don't put them in chat, email or screenshots.</p>
+<div class="card">
+  <div class="row"><span>Household</span><b>{{ household.name }}</b></div>
+  <div class="row"><span>Email address</span><b class="mono" id="review-email">{{ review.email }}</b></div>
+  <div class="row"><span>Code</span><b class="mono big" id="review-code">{{ review.signin.code }}</b></div>
+  <div class="row"><span>Works once, until</span><b>{{ review.expires_at.strftime("%-d %b %Y %H:%M") }} UTC</b></div>
+</div>
+<h2>For Play Console (App content → App access)</h2>
+<p>Choose "All or some functionality is restricted", add instructions, and give:</p>
+<ul>
+  <li>Username: the email address above.</li>
+  <li>Password: the code above.</li>
+  <li>Instructions: "Open the app. On the sign-in page, tap 'I have a code'. Enter the email address and the 6-digit code. Agree to the terms. The code works once; ask us for another if it has been used."</li>
+</ul>
+<p class="muted">Or open this sign-in link instead of typing the code (it uses the same sign-in): <span class="mono" id="review-link">{{ review.signin.link }}</span></p>
+<p class="muted">The sign-in page for typing the code: {{ signin_page }}</p>
+<p><a class="btn secondary" href="/admin/households/{{ household.id }}">Back to {{ household.name }}</a></p>
+{% endblock %}

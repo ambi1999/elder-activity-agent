@@ -78,6 +78,19 @@
 </form>
 {% endif %}
 
+{% if members %}
+<h2>Sign-in for Google's app review</h2>
+<form method="post" action="/admin/households/{{ household.id }}/review-signin">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="muted">For a test household only. Makes a 6-digit code and a link for one member that work once, for {{ settings.admin.review_signin_days }} days, to put in Play Console (App content → App access), because Google's reviewers can't receive our sign-in email. Shown once; the history records that one was made, not the code.</p>
+  <div class="field"><label for="review-email">Member</label>
+    <select id="review-email" name="email">{% for m in members %}<option value="{{ m.user.email }}">{{ m.user.display_name }} ({{ m.user.email }})</option>{% endfor %}</select></div>
+  <div class="field"><label for="note-review">Note</label>
+    <input id="note-review" name="note" maxlength="500" required placeholder="e.g. family app 1.0.0 review"></div>
+  <button class="btn secondary" type="submit">Make a review sign-in</button>
+</form>
+{% endif %}
+
 <h2>Delete</h2>
 <form method="post" action="/admin/households/{{ household.id }}/delete">
   <input type="hidden" name="csrf" value="{{ csrf }}">

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The name under the icon and on Google Play. The phone app is "Elder Activity Sensor". -->
+    <string name="app_name">Elder Activity</string>
+    <string name="launch_url" translatable="false">https://elderactivity.techdatainnovate.com.au/</string>
+    <string name="provider_authority" translatable="false">au.com.techdatainnovate.elderactivity.fileprovider</string>
+    <!-- The site this app trusts; the site's assetlinks.json names this app back. -->
+    <string name="asset_statements" translatable="false">
+        [{
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": {\"namespace\": \"web\", \"site\": \"https://elderactivity.techdatainnovate.com.au\"}
+        }]
+    </string>
+</resources>

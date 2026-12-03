@@ -342,6 +342,35 @@ def admin_delete(
     return go("/admin?done=deleted")
 
 
+@router.post("/admin/households/{household_id}/review-signin", response_class=HTMLResponse, include_in_schema=False)
+def admin_review_signin(
+    request: Request, household_id: str, csrf: str = Form(""), email: str = Form(""), note: str = Form("")
+) -> Response:
+    """Make a sign-in for Google Play's app review and show its code and link once (ADR 0037)."""
+    found = _household(request, household_id)
+    if isinstance(found, Response):
+        return found
+    session, household = found
+    if (problem := _form_refused(request, session, csrf)) is not None:
+        return problem
+    try:
+        with db.get_engine().begin() as conn:
+            review = admin.create_review_signin(
+                conn, household, email, note, session.user.email, utc_now(), get_settings()
+            )
+    except ValueError as err:
+        return _household_page(request, session, household, error=str(err), status=400)
+    context = {
+        "title": "Sign-in for app review",
+        "tab": "admin",
+        "up": f"/admin/households/{household.id}",
+        "household": household,
+        "review": review,
+        "signin_page": f"{get_settings().server.public_url}/signin/code",
+    }
+    return render(request, "admin_review_signin.html", context, session)
+
+
 # ---------------------------------------------------------------------------
 # A new family
 # ---------------------------------------------------------------------------

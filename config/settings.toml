@@ -171,6 +171,21 @@ recent_signin_hours = 12
 # Override with ADMIN__SUPPORT_EMAIL. Allowed: empty or an email address.
 support_email = ""
 
+# How many days a sign-in made for Google Play's app review works (once), from
+# the household's admin page (ADR 0037). Allowed: 1 to 60.
+review_signin_days = 30
+
+[family_app]
+# The family app "Elder Activity" on Google Play: this website in a Trusted Web
+# Activity (ADR 0037, android/). Its ID and its signing certificate's SHA-256
+# fingerprint (Play Console → Test and release → App integrity → App signing key
+# certificate) go in /.well-known/assetlinks.json, so the app opens the site full
+# screen and sign-in links open the app. Leave the fingerprint empty until the
+# app is on Google Play: the app then shows a thin address bar.
+# Override with FAMILY_APP__ANDROID_CERT_SHA256. Format: 32 pairs like "AB:CD:...".
+android_package = "au.com.techdatainnovate.elderactivity"
+android_cert_sha256 = ""
+
 [privacy]
 # How long information is kept (ADR 0034). The privacy policy (/privacy) shows
 # these figures, so they are promises to customers:
