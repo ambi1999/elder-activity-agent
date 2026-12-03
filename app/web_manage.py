@@ -9,7 +9,8 @@ Pages (``{id}`` is the person):
     GET  /people/{id}/days                  today and the six days before it (story D-2)
     GET  /people/{id}/days/{yyyy-mm-dd}     one day by hour
     GET  /people/{id}/phones                phones, connected or waiting (stories C3-3, D-3)
-    GET  /people/{id}/phones/add            name the phone;  POST  shows the setup QR code once
+    GET  /people/{id}/phones/add            name the phone;  POST  shows its setup code, link and QR code
+    POST /people/{id}/phones/{phone}/new-code  a waiting phone gets a new setup code (the old one stops)
     GET  /people/{id}/phones/{phone}/status the page with the QR code asks whether the phone has connected
     POST /people/{id}/phones/{phone}/remove the phone's token stops working
     GET  /people/{id}/alert-times           waking hours and how long before alerting;  POST saves (story E-5)
@@ -20,8 +21,8 @@ Pages (``{id}`` is the person):
     GET  /profile                           your name as others see it;  POST saves
 """
 
-import json
-from datetime import date, time
+import uuid
+from datetime import date, datetime, time
 from typing import Any
 
 import segno
@@ -209,11 +210,11 @@ def phone_add_page(request: Request, person_id: str) -> Response:
 
 @router.post("/people/{person_id}/phones/add", response_class=HTMLResponse, include_in_schema=False)
 def phone_add(request: Request, person_id: str, csrf: str = Form(""), name: str = Form("")) -> Response:
-    """Add a waiting phone and show its setup QR code, once.
+    """Add a waiting phone and show its one-time setup code, link and QR code (ADR 0035).
 
-    The QR code holds the phone's token, a secret. It is shown only in this
-    response (never stored, never cached), and stops working after
-    ``pairing.pending_token_expiry_minutes`` unless the phone connects.
+    The code is a secret until used: it is shown only in this response (only its
+    hash is stored, and pages are never cached). It works once, for
+    ``pairing.setup_code_hours``, on a phone anywhere: the family can send it.
     """
     found = _person(request, person_id)
     if isinstance(found, Response):
@@ -225,21 +226,62 @@ def phone_add(request: Request, person_id: str, csrf: str = Form(""), name: str 
     try:
         with db.get_engine().begin() as conn:
             who = households.Person(person.id, person.household_id, person.display_name, person.timezone)
-            phone = households.add_phone(conn, who, name.strip(), now, settings)
+            phone = households.add_phone(conn, who, name.strip(), now, settings, added_by=session.user.id)
     except ValueError as err:
         context = _base(person, "Add a phone", name=name, error=str(err))
         context["up"] = f"/people/{person.id}/phones"
         return render(request, "phone_add.html", context, session, status=400)
-    # Compact JSON keeps the code small enough to scan easily from a screen.
-    contents = json.dumps(phone.provisioning, separators=(",", ":"))
-    qr = segno.make(contents, error="m").svg_data_uri(scale=5, border=4)
+    return _setup_page(request, session, person, phone.device.id, phone.device.name, phone.setup_code, phone.expires_at)
+
+
+@router.post("/people/{person_id}/phones/{phone_id}/new-code", response_class=HTMLResponse, include_in_schema=False)
+def phone_new_code(request: Request, person_id: str, phone_id: str, csrf: str = Form("")) -> Response:
+    """Give a waiting phone a new setup code (the old one stops working) and show it."""
+    found = _person(request, person_id)
+    if isinstance(found, Response):
+        return found
+    session, person = found
+    if (problem := _form_refused(request, session, person, csrf)) is not None:
+        return problem
+    did, now = parse_id(phone_id), utc_now()
+    with db.get_engine().begin() as conn:
+        phone = access.phone_for(conn, person.id, did) if did else None
+        renewed = (
+            devices.renew_setup_code(conn, phone.id, now, get_settings().pairing.setup_code_lifetime) if phone else None
+        )
+    if phone is None or renewed is None:
+        # Not this person's phone, or already connected or removed.
+        return go(f"/people/{person.id}/phones")
+    code, expires_at = renewed
+    return _setup_page(request, session, person, phone.id, phone.name, code, expires_at)
+
+
+def _setup_page(
+    request: Request,
+    session: auth.Session,
+    person: VisiblePerson,
+    phone_id: uuid.UUID,
+    phone_name: str,
+    code: str,
+    expires_at: datetime,
+) -> Response:
+    """The page with a waiting phone's setup code, link and QR code (which holds the link)."""
+    settings, now = get_settings(), utc_now()
+    link = households.setup_link(code, settings)
+    until = overview.when(expires_at, person.timezone, now)
+    shown = devices.show_setup_code(code)
+    product = get_brand().product.name
     context = _base(
         person,
         "Connect the phone",
-        phone=phone,
-        qr=qr,
-        minutes=settings.pairing.pending_token_expiry_minutes,
-        expires=overview.when(phone.expires_at, person.timezone, now),
+        phone_id=phone_id,
+        phone_name=phone_name,
+        code=shown,
+        link=link,
+        qr=segno.make(link, error="m").svg_data_uri(scale=5, border=4),
+        until=until,
+        hours=settings.pairing.setup_code_hours,
+        share=messages.setup_message(product, person.display_name, link, shown, until),
     )
     context["up"] = f"/people/{person.id}/phones"
     return render(request, "phone_qr.html", context, session)

@@ -30,7 +30,8 @@ def test_add_phone_creates_a_pending_device_with_setup_qr_contents(migrated_db):
 
     assert phone.device.status == "pending"
     assert phone.device.timezone == "Australia/Brisbane"
-    assert phone.expires_at == NOW + timedelta(minutes=30)
+    assert phone.expires_at == NOW + timedelta(hours=24)  # pairing.setup_code_hours (ADR 0035)
+    assert len(phone.setup_code) == 8
     assert phone.provisioning["endpoint"] == settings.server.readings_endpoint
     assert phone.provisioning["profile"] == "activity"
     with migrated_db.connect() as conn:
@@ -38,15 +39,28 @@ def test_add_phone_creates_a_pending_device_with_setup_qr_contents(migrated_db):
 
 
 def test_expiry_comes_from_the_setting(migrated_db):
-    settings = load_settings(environ={"PAIRING__PENDING_TOKEN_EXPIRY_MINUTES": "60"})
+    settings = load_settings(environ={"PAIRING__SETUP_CODE_HOURS": "2"})
     _, person = setup_household(migrated_db)
     with migrated_db.begin() as conn:
         phone = households.add_phone(conn, person, "Mum's phone", NOW, settings)
-    assert phone.expires_at == NOW + timedelta(minutes=60)
+    assert phone.expires_at == NOW + timedelta(hours=2)
     with migrated_db.connect() as conn:
         token = phone.provisioning["token"]
-        assert devices.find_device(conn, token, NOW + timedelta(minutes=59)) is not None
-        assert devices.find_device(conn, token, NOW + timedelta(minutes=61)) is None
+        assert devices.find_device(conn, token, NOW + timedelta(minutes=119)) is not None
+        assert devices.find_device(conn, token, NOW + timedelta(minutes=121)) is None
+
+
+def test_after_its_code_is_used_a_phone_has_the_first_data_time_to_connect(migrated_db):
+    settings = load_settings(environ={"PAIRING__SETUP_CODE_HOURS": "1", "PAIRING__PENDING_TOKEN_EXPIRY_MINUTES": "90"})
+    _, person = setup_household(migrated_db)
+    with migrated_db.begin() as conn:
+        phone = households.add_phone(conn, person, "Mum's phone", NOW, settings)
+        details = households.claim_phone(conn, phone.setup_code, NOW + timedelta(minutes=50), settings)
+    assert details is not None
+    with migrated_db.connect() as conn:
+        # Claimed at 50 minutes: works for 90 minutes from then, past the code's own hour.
+        assert devices.find_device(conn, details["token"], NOW + timedelta(minutes=139)) is not None
+        assert devices.find_device(conn, details["token"], NOW + timedelta(minutes=141)) is None
 
 
 def test_token_is_not_stored(migrated_db):

@@ -46,6 +46,7 @@ This folder records the significant design decisions for the Elder Activity Agen
 | [0032](0032-paid-pilot-billed-by-hand.md) | Run a paid pilot billed by hand: admin pages, paid-until dates and a household switch | Accepted (implemented) |
 | [0033](0033-terms-privacy-and-notices.md) | Agree to terms and a privacy policy before using the app; say "not an emergency service" everywhere | Accepted (implemented; lawyer review pending) |
 | [0034](0034-leaving-and-deleting-households.md) | Delete households from the admin pages, and delete a household's information 90 days after it leaves | Accepted (implemented; lawyer review pending) |
+| [0035](0035-remote-phone-setup-codes.md) | Add a phone remotely with a one-time setup code or link, swapped for its token | Accepted (agent built; the logger's side follows) |
 
 ## Template for new records
 

@@ -46,10 +46,20 @@ class ServerSettings(_Section):
 
 
 class PairingSettings(_Section):
-    """How phones are added to a household (ADR 0024)."""
+    """How phones are added to a household (ADR 0024, ADR 0035)."""
 
+    setup_code_hours: int = Field(ge=1, le=168)
     pending_token_expiry_minutes: int = Field(ge=5, le=1440)
+    setup_claims_per_hour_per_ip: int = Field(ge=3, le=100)
+    install_url: str = Field(max_length=300, pattern=r"^(https://\S+)?$")
+    android_package: str = Field(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
+    android_cert_sha256: str = Field(pattern=r"^([0-9A-F]{2}(:[0-9A-F]{2}){31})?$")
     device_profile: Literal["minimal", "activity", "full"]
+
+    @property
+    def setup_code_lifetime(self) -> timedelta:
+        """How long a setup code works after the phone is added."""
+        return timedelta(hours=self.setup_code_hours)
 
     @property
     def pending_token_expiry(self) -> timedelta:

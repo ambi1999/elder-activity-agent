@@ -5,6 +5,8 @@ Routes:
     GET  /health/db       database check (needs APP_API_KEY)
     POST /chat            ask the agent (needs APP_API_KEY)
     POST /v1/readings     phone-sensor-logger protocol v1 uploads (ADR 0023)
+    POST /v1/setup/claim  a phone swaps its setup code for its connection details (ADR 0035)
+    GET  /.well-known/assetlinks.json   lets setup links open the phone app (Android App Links)
     POST /ingest          Sensor Logger uploads, until no test phone uses it (ADR 0014)
     Alert routes (check job, Telegram webhook, email links): see app/alert_routes.py
     The family and care web app (sign-in, people, alerts): see app/web.py
@@ -21,8 +23,8 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import text
@@ -34,6 +36,8 @@ from app import (
     alert_routes,
     db,
     devices,
+    households,
+    messages,
     protocol_v1,
     rate_limit,
     sensor_logger,
@@ -149,22 +153,46 @@ def chat(request: ChatRequest, x_api_key: str | None = Header(default=None)) -> 
 
 
 @app.post("/v1/readings")
-async def readings_v1(request: Request, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+async def readings_v1(
+    request: Request, background: BackgroundTasks, authorization: str | None = Header(default=None)
+) -> dict[str, Any]:
     """Receive one phone-sensor-logger protocol v1 batch.
 
     Responses follow protocol v1 section 9: 200 with counts (``status`` "ok" or
-    "duplicate"), or Problem Details for 401, 413, 422, 429 and 503.
+    "duplicate"), or Problem Details for 401, 413, 422, 429 and 503. A pending
+    phone's first batch connects it, and whoever added it is emailed (ADR 0035).
     """
     try:
         body = await request.body()
     except BodyTooLarge as err:
         raise Problem(413, f"Request body larger than {settings.ingest.max_body_bytes} bytes.") from err
     # Database work is blocking, so it runs in a worker thread, not the event loop.
-    return await run_in_threadpool(_receive_v1, body, _bearer_token(authorization), settings)
+    result, connected = await run_in_threadpool(_receive_v1, body, _bearer_token(authorization), settings)
+    if connected is not None:
+        background.add_task(_tell_phone_connected, connected)
+    return result
 
 
-def _receive_v1(body: bytes, token: str, settings: Settings) -> dict[str, Any]:
-    """Authenticate, limit, validate and store a protocol v1 batch (blocking)."""
+def _tell_phone_connected(device_id: Any) -> None:
+    """Email whoever added the phone that it has connected (after the response; failures are only logged)."""
+    try:
+        with db.get_engine().connect() as conn:
+            notice = households.connected_notice(conn, device_id)
+        if notice is None:
+            return
+        address, person, person_id, phone = notice
+        link = f"{settings.server.public_url}/people/{person_id}"
+        web.get_notifiers()["email"].send(address, messages.phone_connected(brand.product.name, phone, person, link))
+    except Exception:  # noqa: BLE001 - the upload already succeeded; an email problem must not surface
+        log.exception("Phone-connected email failed")
+
+
+def _receive_v1(body: bytes, token: str, settings: Settings) -> tuple[dict[str, Any], Any]:
+    """Authenticate, limit, validate and store a protocol v1 batch (blocking).
+
+    Returns:
+        The response body, and the device's ID if this batch connected a pending phone (else None).
+    """
     now = datetime.now(UTC)
     try:
         engine = db.get_engine()
@@ -209,7 +237,60 @@ def _receive_v1(body: bytes, token: str, settings: Settings) -> dict[str, Any]:
         result.ignored,
         result.dropped,
     )
-    return asdict(result)
+    connected = device.id if device.status == "pending" and result.status == "ok" else None
+    return asdict(result), connected
+
+
+class SetupClaim(BaseModel):
+    """The body of POST /v1/setup/claim."""
+
+    code: str = Field(max_length=40)
+
+
+@app.post("/v1/setup/claim")
+def setup_claim(request: Request, body: SetupClaim) -> JSONResponse:
+    """Swap a phone's one-time setup code for its connection details (ADR 0035).
+
+    Answers 200 with provisioning v1 contents (a new device token), the same as a
+    setup QR code holds; 404 if the code is unknown, used, replaced or expired
+    (one answer for all, so guessing teaches nothing); 400 if it can't be a code;
+    429 after ``pairing.setup_claims_per_hour_per_ip`` attempts from one network.
+    """
+    now = datetime.now(UTC)
+    limit = settings.pairing.setup_claims_per_hour_per_ip
+    wait = rate_limit.setup_claims_by_ip.check(web.client_ip(request), limit, now)
+    if wait is not None:
+        raise Problem(429, "Too many setup codes tried from this network; try again later.", {"Retry-After": str(wait)})
+    code = devices.normalise_setup_code(body.code)
+    if code is None:
+        raise Problem(400, "That isn't a setup code: it has 8 letters and digits, like K7PQ-4XM9.")
+    try:
+        with db.get_engine().begin() as conn:
+            details = households.claim_phone(conn, code, now, settings)
+    except SQLAlchemyError as err:
+        log.exception("Setup claim failed")
+        raise Problem(503, "Storage unavailable, please retry.") from err
+    if details is None:
+        raise Problem(404, "This setup code doesn't work: it was already used, replaced, or has expired.")
+    # The answer holds a token: never cache it.
+    return JSONResponse(details, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/.well-known/assetlinks.json", include_in_schema=False)
+def asset_links() -> JSONResponse:
+    """Android App Links: setup links may open the phone app (404 until its fingerprint is set)."""
+    fingerprint = settings.pairing.android_cert_sha256
+    if not fingerprint:
+        return JSONResponse({"detail": "Not set up"}, status_code=404)
+    statement = {
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": settings.pairing.android_package,
+            "sha256_cert_fingerprints": [fingerprint],
+        },
+    }
+    return JSONResponse([statement])
 
 
 def _parse_envelope(body: bytes) -> protocol_v1.BatchEnvelope:

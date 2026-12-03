@@ -102,18 +102,25 @@ def _add_phone(args: argparse.Namespace) -> None:
         except ValueError as err:
             sys.exit(str(err))
 
-    # Compact JSON keeps the QR code small enough to scan easily from a screen.
-    contents = json.dumps(phone.provisioning, separators=(",", ":"))
     print(f"Phone {phone.device.name!r} added for {person.display_name} (device {phone.device.id}).\n")
-    if not args.no_qr:
-        segno.make(contents, error="m").terminal(compact=True)
     expires = phone.expires_at.astimezone().strftime("%H:%M on %d %b")
-    minutes = settings.pairing.pending_token_expiry_minutes
-    print(f"\nThis code works for {minutes} minutes (until {expires}) and is shown only once.")
-    print("Scan it in the logger app: Settings > Connection > Scan setup QR code.")
-    print("Can't scan? Type these instead:")
-    print(f"  Endpoint: {phone.provisioning['endpoint']}")
-    print(f"  Token:    {phone.provisioning['token']}")
+    if args.with_token:
+        # The old way (provisioning v1 with the token), for phones or test tools without setup codes.
+        # Compact JSON keeps the QR code small enough to scan easily from a screen.
+        contents = json.dumps(phone.provisioning, separators=(",", ":"))
+        if not args.no_qr:
+            segno.make(contents, error="m").terminal(compact=True)
+        print(f"\nThis code holds the phone's token: don't share it. It works until {expires}.")
+        print(f"  Endpoint: {phone.provisioning['endpoint']}")
+        print(f"  Token:    {phone.provisioning['token']}")
+    else:
+        link = households.setup_link(phone.setup_code, settings)
+        if not args.no_qr:
+            segno.make(link, error="m").terminal(compact=True)
+        print(f"\nSetup code: {devices.show_setup_code(phone.setup_code)}")
+        print(f"Link:       {link}")
+        print(f"It works once, until {expires}. Scan the QR code in the app (Settings > Connection > Scan setup code),")
+        print("or send the link or code to the phone and enter it there (Settings > Connection > Enter setup code).")
     print("\nThen run 'list': the phone shows as active once its first data arrives.")
 
 
@@ -397,7 +404,10 @@ def main() -> None:
     add_phone = commands.add_parser("add-phone", help="add a phone and print its setup QR code once")
     add_phone.add_argument("--person", required=True, help="the person ID shown by 'create' or 'list'")
     add_phone.add_argument("--name", required=True, help='nickname for the phone, e.g. "Mum\'s phone"')
-    add_phone.add_argument("--no-qr", action="store_true", help="print only the endpoint and token, no QR code")
+    add_phone.add_argument("--no-qr", action="store_true", help="don't print a QR code")
+    add_phone.add_argument(
+        "--with-token", action="store_true", help="print the token itself (provisioning v1), not a setup code"
+    )
     add_phone.set_defaults(run=_add_phone)
 
     commands.add_parser("list", help="list households, people and phones").set_defaults(run=_list)

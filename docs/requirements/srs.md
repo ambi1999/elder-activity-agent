@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document version** | 1.5 |
+| **Document version** | 1.6 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
-| **Date** | 2026-11-30 |
+| **Date** | 2026-12-03 |
 | **Owner** | Ambi |
 | **Structure** | Based on ISO/IEC/IEEE 29148:2018, tailored for an agile project; the same conventions as phone-sensor-logger's SRS |
 
@@ -267,25 +267,43 @@ If a person's name is empty or longer than 60 characters, or the timezone isn't 
 
 Priority: Must | Release: W1 | Stories: A-2, C3-3 | Verification: T | Status: Implemented
 
-When a phone is added for a person, the service shall create a pending phone with a new token and show its setup details once, as a QR code and as text, following phone-sensor-logger's provisioning format with the profile `pairing.device_profile` (`activity`).
+When a phone is added for a person, the service shall create a pending phone with a one-time setup code and show the code, a setup link and a QR code holding the link once. When the phone swaps the code for its details (EA-FR-HH-007), they shall follow phone-sensor-logger's provisioning format with the profile `pairing.device_profile` (`activity`) (ADR 0035).
 
 #### EA-FR-HH-004 Setup codes expire
 
 Priority: Must | Release: W1 | Stories: C3-3 | Verification: T | Status: Implemented
 
-If a pending phone hasn't uploaded within `pairing.pending_token_expiry_minutes` (30) of being added, then its token shall stop working.
+If a pending phone's setup code isn't used within `pairing.setup_code_hours` (24), then it shall stop working. After the code is used, if the phone hasn't uploaded within `pairing.pending_token_expiry_minutes` (30), or by the code's expiry if later, then its token shall stop working.
 
 #### EA-FR-HH-005 Tokens are stored as hashes
 
 Priority: Must | Release: W1 | Stories: A-2, C3-3 | Verification: T, I | Status: Implemented
 
-The service shall store only a hash of each phone token, never the token.
+The service shall store only a hash of each phone token and each setup code, never the token or code.
 
 #### EA-FR-HH-006 Remove a phone
 
 Priority: Must | Release: W1 | Stories: A-2, C3-3 | Verification: T | Status: Implemented
 
 When a phone is removed, the service shall make its token stop working at once and keep the data it already sent.
+
+#### EA-FR-HH-007 Claim a setup code
+
+Priority: Must | Release: W1 | Stories: - | Verification: T | Status: Implemented
+
+When a phone sends a setup code to `POST /v1/setup/claim`, the service shall answer with provisioning details holding a new token if the code belongs to a pending phone and hasn't expired, and then make the code and the phone's earlier token stop working. Otherwise it shall answer 404 for unknown, used, replaced or expired codes alike, 400 for text that can't be a code, and 429 after `pairing.setup_claims_per_hour_per_ip` (10) attempts from one network in an hour (ADR 0035).
+
+#### EA-FR-HH-008 A new setup code
+
+Priority: Must | Release: W1 | Stories: - | Verification: T | Status: Implemented
+
+When an owner asks for a new code for a phone that hasn't connected, the service shall replace its code, so the old one stops working, and show the new code, link and QR code for another `pairing.setup_code_hours`.
+
+#### EA-FR-HH-009 Setup links
+
+Priority: Must | Release: W1 | Stories: - | Verification: T | Status: Implemented
+
+When a setup link is opened in a browser, the service shall show, without signing in and without looking the code up, how to install the app (`pairing.install_url`) and enter the code. When `pairing.android_cert_sha256` is set, the service shall publish `/.well-known/assetlinks.json` for `pairing.android_package`, so the link opens the app.
 
 ### 3.4 Alert rules (RUL)
 
@@ -593,7 +611,7 @@ The web app shall not show any location information.
 
 Priority: Must | Release: W1 | Stories: C3-3 | Verification: T | Status: Implemented
 
-When an owner adds a phone, the web app shall show its setup code once, never cached, and say when the phone connects or the code expires.
+When an owner adds a phone, the web app shall show its setup code, link and QR code once, never cached, offer Share and Copy with a ready-written message, say when the phone connects or the code expires, and email the owner who added it when the phone sends its first data.
 
 #### EA-FR-MAN-002 Alert times from the web app
 
@@ -1292,3 +1310,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.3 | 2026-11-29 | Admin for the paid pilot (3.18, EA-FR-ADM-001 to 007, EA-NFR-SEC-009): household list, paid-until dates, stopping and resuming households, creating families, history; ADR 0032 |
 | 1.4 | 2026-11-29 | Terms, privacy and notices (3.19, EA-FR-LEG-001 to 004): public terms and privacy pages, agreement recorded before using the app, "not an emergency service" on every page and email; the AI off by default (EA-NFR-PRIV-005); ADR 0033 |
 | 1.5 | 2026-11-30 | Leaving and deleting (EA-FR-ADM-008, EA-FR-ADM-009) and how long information is kept (EA-NFR-PRIV-006): a household that leaves is stopped and shown as "Delete due" after 90 days; the admin deletes households, keeping the history; ADR 0034 |
+| 1.6 | 2026-12-03 | Remote phone setup (ADR 0035): one-time setup codes and links (EA-FR-HH-003, 004, 005 and MAN-001 updated; new EA-FR-HH-007 claim, 008 new code, 009 setup links); `pairing.setup_code_hours` (24) |

@@ -15,6 +15,10 @@ def test_default_settings_are_valid():
     settings = load_settings(environ={})
     assert settings.pairing.pending_token_expiry == timedelta(minutes=30)
     assert settings.pairing.device_profile == "activity"
+    assert settings.pairing.setup_code_lifetime == timedelta(hours=24)
+    assert settings.pairing.setup_claims_per_hour_per_ip == 10
+    assert settings.pairing.install_url == "" and settings.pairing.android_cert_sha256 == ""
+    assert settings.pairing.android_package == "au.com.techdatainnovate.elderactivity"
     assert settings.server.readings_endpoint.endswith("/v1/readings")
     assert "location" not in settings.ingest.accepted_sensors
     assert settings.web.signin_link_expiry == timedelta(minutes=15)
@@ -44,6 +48,11 @@ def test_sensor_list_can_come_from_the_environment():
         ({"PAIRING__PENDING_TOKEN_EXPIRY_MINUTES": "2"}, "pairing.pending_token_expiry_minutes"),
         ({"PAIRING__PENDING_TOKEN_EXPIRY_MINUTES": "1441"}, "pairing.pending_token_expiry_minutes"),
         ({"PAIRING__DEVICE_PROFILE": "everything"}, "pairing.device_profile"),
+        ({"PAIRING__SETUP_CODE_HOURS": "0"}, "pairing.setup_code_hours"),
+        ({"PAIRING__SETUP_CODE_HOURS": "169"}, "pairing.setup_code_hours"),
+        ({"PAIRING__SETUP_CLAIMS_PER_HOUR_PER_IP": "1"}, "pairing.setup_claims_per_hour_per_ip"),
+        ({"PAIRING__INSTALL_URL": "http://play.example"}, "pairing.install_url"),
+        ({"PAIRING__ANDROID_CERT_SHA256": "AB:CD"}, "pairing.android_cert_sha256"),
         ({"SERVER__PUBLIC_URL": "http://insecure.example.com"}, "server.public_url"),
         ({"INGEST__MAX_ITEMS_PER_BATCH": "100"}, "ingest.max_items_per_batch"),
         ({"INGEST__ACCEPTED_SENSORS": "steps_total,location"}, "ingest.accepted_sensors"),

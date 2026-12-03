@@ -134,6 +134,8 @@ A phone that sends data, linked to one person. Only a hash of its token is store
 | `person_id` | uuid | no | The person this phone belongs to. Empty only for phones registered before households. |
 | `status` | text | yes | pending (setup code made, first upload not yet arrived), active, or revoked. |
 | `pending_expires_at` | timestamp with time zone | no | For a pending phone: when its setup code stops working if no batch has arrived. Empty for other phones. |
+| `setup_code_hash` | text | no | SHA-256 hash of the pending phone's one-time setup code (never the code). Empty once the code is used or replaced, and for phones added another way. |
+| `added_by` | uuid | no | The user who added the phone; emailed when it connects. Empty for phones added from the command line or if the user was deleted. |
 
 ## households
 

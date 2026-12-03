@@ -1,20 +1,36 @@
 {% extends "base.html" %}
 {% block content %}
-{# The setup code holds the phone's token, a secret: shown only on this page, once. app.js asks every few
-   seconds whether the phone has connected and says so in the live region. #}
-<div id="pairing" data-status="/people/{{ person.id }}/phones/{{ phone.device.id }}/status">
+{# ADR 0035: a one-time setup code, its link and a QR code holding the link, for a phone anywhere.
+   The code is secret until used: shown only on this page (only its hash is stored). app.js asks every
+   few seconds whether the phone has connected, and runs the Share and Copy buttons. #}
+<div id="pairing" data-status="/people/{{ person.id }}/phones/{{ phone_id }}/status">
+  <p class="banner none" role="status" aria-live="polite" id="pairing-state">Waiting for {{ phone_name }} to connect…</p>
+
+  <h2>Phone not with you? Send it the link</h2>
   <ol class="steps">
-    <li>On {{ person.display_name }}'s phone, open <b>Sensor Logger</b>.</li>
-    <li>Go to <b>Settings › Connection › Scan setup QR code</b>.</li>
-    <li>Scan this code, then agree on the phone.</li>
+    <li>Send the message below to {{ person.display_name }}'s phone, by SMS, WhatsApp or email.</li>
+    <li>On that phone, install the <b>{{ brand.product.name }}</b> app from Google Play, then tap the link
+      (or open the app and enter the code under <b>Settings › Connection › Enter setup code</b>).</li>
+    <li>Agree on the phone. This page says when it has connected, and you'll get an email.</li>
   </ol>
-  <div class="qr"><img src="{{ qr }}" alt="Setup code for {{ phone.device.name }}" width="260" height="260"></div>
-  <p class="banner none" role="status" aria-live="polite" id="pairing-state">Waiting for the phone to connect…</p>
-  <p class="muted small">The code works for {{ minutes }} minutes (until {{ expires }}) and is shown only once. Don't share or photograph it.</p>
-  <details><summary>Can't scan? Type these instead</summary>
-    <div class="card"><div class="label">Endpoint</div><div class="mono">{{ phone.provisioning.endpoint }}</div>
-    <div class="label">Token</div><div class="mono">{{ phone.provisioning.token }}</div></div>
-  </details>
+  <div class="card">
+    <div class="label">Setup code</div><div class="mono big" id="setup-code">{{ code }}</div>
+    <div class="label">Link</div><div class="mono" id="setup-link">{{ link }}</div>
+  </div>
+  <textarea id="setup-message" class="sr-only" readonly aria-hidden="true" tabindex="-1">{{ share }}</textarea>
+  <p class="actions">
+    <button class="btn" type="button" id="share-setup" hidden>Share</button>
+    <button class="btn secondary" type="button" id="copy-setup" hidden>Copy message</button>
+    <span class="muted small" id="copy-state" role="status" aria-live="polite"></span>
+  </p>
+
+  <h2>Phone with you? Scan the QR code</h2>
+  <p>On {{ person.display_name }}'s phone, open <b>{{ brand.product.name }}</b>, go to
+    <b>Settings › Connection › Scan setup code</b>, scan this, then agree on the phone.</p>
+  <div class="qr"><img src="{{ qr }}" alt="Setup QR code for {{ phone_name }}" width="260" height="260"></div>
+
+  <p class="muted small">The code, link and QR code work once, for {{ hours }} hours (until {{ until }}). Send them only to
+    {{ person.display_name }}'s phone. If they get lost, use <b>New code</b> on the Phones page: the old one stops working.</p>
   <a class="btn secondary" href="/people/{{ person.id }}/phones">Done</a>
 </div>
 {% endblock %}

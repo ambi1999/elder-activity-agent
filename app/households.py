@@ -50,13 +50,16 @@ class NewPhone:
 
     Attributes:
         device: The pending device.
-        expires_at: When the token stops working if no batch has arrived.
-        provisioning: The setup QR code's contents (contains the token: secret).
+        expires_at: When its setup code (and its first token) stop working if it hasn't connected.
+        provisioning: Provisioning v1 contents with the first token (secret). Shown only by the
+            command line's --with-token; the web app uses the setup code instead (ADR 0035).
+        setup_code: The one-time setup code, e.g. "K7PQ4XM9" (secret until used).
     """
 
     device: devices.Device
     expires_at: datetime
     provisioning: dict[str, Any]
+    setup_code: str
 
 
 def check_timezone(timezone: str) -> None:
@@ -122,8 +125,15 @@ def provisioning_payload(endpoint: str, token: str, device_name: str, profile: s
     }
 
 
-def add_phone(conn: Connection, person: Person, device_name: str, now: datetime, settings: Settings) -> NewPhone:
-    """Add a pending phone for a person and build its setup QR code contents.
+def add_phone(
+    conn: Connection,
+    person: Person,
+    device_name: str,
+    now: datetime,
+    settings: Settings,
+    added_by: uuid.UUID | None = None,
+) -> NewPhone:
+    """Add a pending phone for a person, with a one-time setup code (ADR 0035).
 
     Args:
         conn: Open connection; the caller commits.
@@ -131,23 +141,50 @@ def add_phone(conn: Connection, person: Person, device_name: str, now: datetime,
         device_name: Nickname, e.g. "Mum's phone".
         now: Current time in UTC.
         settings: For the endpoint, the expiry and the recommended profile.
+        added_by: The user adding it, emailed when it connects.
 
     Returns:
-        The pending device, when its token expires, and the QR code contents.
+        The pending device, when its setup code expires, the code and the provisioning contents.
 
     Raises:
         ValueError: If the phone's name is empty or longer than the QR format allows.
     """
     if not 1 <= len(device_name) <= MAX_DEVICE_NAME:
         raise ValueError(f"A phone's name must be 1 to {MAX_DEVICE_NAME} characters.")
-    expires_at = now + settings.pairing.pending_token_expiry
+    expires_at = now + settings.pairing.setup_code_lifetime
+    code = devices.new_setup_code()
     device, token = devices.create_device(
-        conn, device_name, person.timezone, person_id=person.id, pending_expires_at=expires_at
+        conn,
+        device_name,
+        person.timezone,
+        person_id=person.id,
+        pending_expires_at=expires_at,
+        setup_code=code,
+        added_by=added_by,
     )
     payload = provisioning_payload(
         settings.server.readings_endpoint, token, device_name, settings.pairing.device_profile
     )
-    return NewPhone(device=device, expires_at=expires_at, provisioning=payload)
+    return NewPhone(device=device, expires_at=expires_at, provisioning=payload, setup_code=code)
+
+
+def setup_link(code: str, settings: Settings) -> str:
+    """The link a family sends to the phone: it opens the app, or a page that explains (ADR 0035)."""
+    return f"{settings.server.public_url}/setup/{code}"
+
+
+def claim_phone(conn: Connection, code: str, now: datetime, settings: Settings) -> dict[str, Any] | None:
+    """Swap a setup code for the phone's provisioning v1 contents, once (POST /v1/setup/claim).
+
+    Returns:
+        The contents the app would have read from a QR code (with a new token), or None if
+        the code is unknown, used, replaced or expired.
+    """
+    claimed = devices.claim_setup_code(conn, code, now, settings.pairing.pending_token_expiry)
+    if claimed is None:
+        return None
+    device, token = claimed
+    return provisioning_payload(settings.server.readings_endpoint, token, device.name, settings.pairing.device_profile)
 
 
 def find_household(conn: Connection, household_id: uuid.UUID) -> Household | None:
@@ -217,3 +254,20 @@ def list_households(conn: Connection) -> list[dict[str, Any]]:
         .all()
     )
     return [dict(row) for row in rows]
+
+
+def connected_notice(conn: Connection, device_id: uuid.UUID) -> tuple[str, str, uuid.UUID, str] | None:
+    """For the "phone connected" email: who added the phone, the person, their ID and the phone's name.
+
+    Returns:
+        None if nobody is to be told (added from the command line, or the user was deleted).
+    """
+    row = conn.execute(
+        text("""
+            SELECT u.email, p.display_name, p.id, d.name
+            FROM devices d JOIN people p ON p.id = d.person_id JOIN users u ON u.id = d.added_by
+            WHERE d.id = :id
+        """),
+        {"id": device_id},
+    ).first()
+    return (row[0], row[1], row[2], row[3]) if row else None

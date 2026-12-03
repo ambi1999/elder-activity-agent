@@ -58,11 +58,19 @@ def migrated_db(alembic_cfg, test_db_url, monkeypatch):
     db.reset_engine()
 
 
+ALL_LIMITERS = (
+    rate_limit.uploads,
+    rate_limit.signin_by_email,
+    rate_limit.signin_by_ip,
+    rate_limit.setup_claims_by_ip,
+)
+
+
 @pytest.fixture(autouse=True)
 def fresh_rate_limits():
-    """Each test starts with no uploads or sign-in requests counted."""
-    for limiter in (rate_limit.uploads, rate_limit.signin_by_email, rate_limit.signin_by_ip):
+    """Each test starts with no uploads, sign-in requests or setup-code claims counted."""
+    for limiter in ALL_LIMITERS:
         limiter.reset()
     yield
-    for limiter in (rate_limit.uploads, rate_limit.signin_by_email, rate_limit.signin_by_ip):
+    for limiter in ALL_LIMITERS:
         limiter.reset()
