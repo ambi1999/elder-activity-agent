@@ -191,6 +191,8 @@ def test_the_setup_link_explains_what_to_do_without_looking_the_code_up(migrated
     assert page.status_code == 200
     assert "K7PQ-4XM9" in page.text and "Enter setup code" in page.text
     assert "Elder Activity Sensor" in page.text  # the phone app's name, pairing.android_app_name
+    play = "https://play.google.com/store/apps/details?id=au.com.techdatainnovate.elderactivity.sensor"
+    assert f'href="{play}"' in page.text  # no pairing.install_url: the app's Play page
     assert new_client().get("/setup/nonsense").status_code == 404
 
 

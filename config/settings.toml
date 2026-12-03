@@ -34,8 +34,10 @@ pending_token_expiry_minutes = 30
 setup_claims_per_hour_per_ip = 10
 
 # Where to install the phone app, shown on the setup link's page for a phone that
-# doesn't have it yet: the Google Play closed-test opt-in link during the pilot,
-# the public Play link later. https:// only, or "" to say "from Google Play".
+# doesn't have it yet and on the sign-in page ("Setting up the phone of the
+# person you look after?"): the Google Play closed-test opt-in link during the
+# pilot. "" links to the app's Google Play page (from android_package), which
+# works once the app is public. Override with PAIRING__INSTALL_URL. https:// only.
 install_url = ""
 
 # The phone app's name on Google Play, as families are told to search for it.

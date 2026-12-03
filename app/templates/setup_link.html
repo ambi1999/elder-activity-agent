@@ -4,8 +4,8 @@
 {% if code %}
 <p>Someone in your family is setting up <b>{{ brand.product.name }}</b> on this phone. It takes two steps:</p>
 <ol class="steps">
-  <li>Install the <b>{{ app_name }}</b> app from Google Play{% if install_url %}:
-    <a class="btn" href="{{ install_url }}">Get the app</a>{% else %}.{% endif %}</li>
+  <li>Install the <b>{{ sensor_app.name }}</b> app from Google Play:
+    <a class="btn" href="{{ sensor_app.url }}">Get the app</a></li>
   <li>Tap the link in the message again. Or open the app, go to <b>Settings › Connection › Enter setup code</b>
     and enter this code:
     <div class="card"><div class="mono big">{{ code }}</div></div></li>

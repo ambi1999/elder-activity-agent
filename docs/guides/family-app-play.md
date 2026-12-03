@@ -63,8 +63,8 @@ Then delete `family-upload.b64`. Never paste the passwords or the file into chat
    | Financial features, government app | None / No |
 
 4. **Store listing**: the icon (512 × 512) and feature graphic (1024 × 500) from the pull request, at least two phone screenshots of the website (sign-in, a person's day), and:
-   - Short description: "See that an older family member's day is going as usual. Needs Elder Activity."
-   - Full description, first lines: "Elder Activity lets families see that an older person's day is going as usual, from the steps, movement and battery of their phone, and alerts you if something looks unusual. Their phone needs the Elder Activity Sensor app, connected with a setup code from this app. Sign in with the code we email you. Elder Activity is not a medical device or an emergency service: in an emergency, call 000."
+   - Short description: "For families: see that an older relative's day is going as usual."
+   - Full description, first lines: "For family members. Installing on the phone of the person you look after? Get Elder Activity Sensor instead. Elder Activity lets families see that an older person's day is going as usual, from the steps, movement and battery of their phone, and alerts you if something looks unusual. Their phone needs the Elder Activity Sensor app, connected with a setup code from this app. Sign in with the code we email you. Elder Activity is not a medical device or an emergency service: in an emergency, call 000."
    - Category: Health & Fitness. Contact email: the support address.
 5. **Countries**: Australia only, for each track.
 
@@ -93,6 +93,10 @@ The app shows the website, so the website's data counts. Data is collected by ou
 1. **Testing → Internal testing → Testers**: your Google account. **Create release** → upload `app-release.aab` → release notes → **Start rollout**.
 2. Install from the opt-in link and check: the app opens the website, sign-in with a code works, a sign-in link from an email opens the app (once step 6 is done), and Back leaves the app.
 3. For the pilot families: **Closed testing** with their Google accounts, **Add from library** the same bundle, and send them the opt-in link, as for the phone app.
+
+### Send the older person's phone to the right app
+
+The sign-in page (in the app and on the website) asks "Is this the phone of the person being looked after?" and links to Elder Activity Sensor, as do setup links opened in a browser. The link is the phone app's Google Play page, which works once that app is public. During the closed test, set it to the phone app's opt-in link: Render → **elder-activity-agent → Environment** → `PAIRING__INSTALL_URL` = the opt-in link from the phone app's **Closed testing → Testers** tab. Remove it when the phone app goes public.
 
 ## 6. After the first upload: full screen, and sign-in links open the app
 

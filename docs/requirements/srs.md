@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.8 |
+| **Document version** | 1.9 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
 | **Date** | 2026-12-03 |
 | **Owner** | Ambi |
@@ -675,6 +675,12 @@ Priority: Should | Release: B | Stories: - | Verification: T, D | Status: Implem
 
 The web app shall be available on Google Play as the family app "Elder Activity" (`family_app.android_package`), which shows the website full screen in a Trusted Web Activity and opens sign-in links from emails. When `family_app.android_cert_sha256` is set, `/.well-known/assetlinks.json` shall name the family app with that fingerprint, as well as the phone app when its fingerprint is set (ADR 0037).
 
+#### EA-FR-BRD-005 One way in for both apps
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+The sign-in page, and so the family app, shall tell a visitor setting up the phone of the person being looked after that they don't need to sign in, and link to the phone app (`pairing.install_url`, or else the phone app's Google Play page); a setup link opened in a browser shall link there too (ADR 0037).
+
 ### 3.13 Configuration and operations (OPS)
 
 #### EA-FR-OPS-001 Typed, documented settings
@@ -1331,3 +1337,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.6 | 2026-12-03 | Remote phone setup (ADR 0035): one-time setup codes and links (EA-FR-HH-003, 004, 005 and MAN-001 updated; new EA-FR-HH-007 claim, 008 new code, 009 setup links); `pairing.setup_code_hours` (24) |
 | 1.7 | 2026-12-03 | Sign-in codes (ADR 0036): new EA-FR-AUTH-010; `web.signin_code_attempts` (5) |
 | 1.8 | 2026-12-03 | Family app on Google Play (ADR 0037): new EA-FR-BRD-004 and EA-FR-ADM-010 (a sign-in for app review); `family_app` settings and `admin.review_signin_days` (30) |
+| 1.9 | 2026-12-04 | One way in for both apps (EA-FR-BRD-005): the sign-in page points the older person's phone to the phone app; `pairing.install_url` defaults to its Google Play page |
