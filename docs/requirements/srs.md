@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.7 |
+| **Document version** | 1.8 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
 | **Date** | 2026-12-03 |
 | **Owner** | Ambi |
@@ -669,6 +669,12 @@ Priority: Should | Release: W1 | Stories: C3-6 | Verification: T, D | Status: Im
 
 The web app shall provide a web app manifest and icons, so it can be added to a phone's home screen and open full screen.
 
+#### EA-FR-BRD-004 Family app on Google Play
+
+Priority: Should | Release: B | Stories: - | Verification: T, D | Status: Implemented
+
+The web app shall be available on Google Play as the family app "Elder Activity" (`family_app.android_package`), which shows the website full screen in a Trusted Web Activity and opens sign-in links from emails. When `family_app.android_cert_sha256` is set, `/.well-known/assetlinks.json` shall name the family app with that fingerprint, as well as the phone app when its fingerprint is set (ADR 0037).
+
 ### 3.13 Configuration and operations (OPS)
 
 #### EA-FR-OPS-001 Typed, documented settings
@@ -1006,6 +1012,12 @@ Priority: Must | Release: B | Stories: - | Verification: T | Status: Implemented
 
 When the admin deletes a household, after typing its name and giving a note, the service shall delete its people, phones (whose tokens stop working), readings, alerts, contacts and memberships, and the accounts of members who belong to no other household (never an admin's), shall email its owners that it has been deleted, and shall keep the household's admin history with its name, listed under "Deleted households" (ADR 0034).
 
+#### EA-FR-ADM-010 A sign-in for Google Play's app review
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+The admin shall be able to make, with a note, a sign-in for one of a household's members that works once, for `admin.review_signin_days` (30) days, shown once as a 6-digit code and a link, so Google Play's reviewers can sign in to the family app without receiving email. The history shall record that it was made, for whom and until when, never the code (ADR 0037).
+
 ### 3.19 Terms, privacy and notices (LEG)
 
 Before the paid pilot, every user agrees to plain-English terms and a privacy policy, and every page and email says the service isn't an emergency service (ADR 0033). The words are a draft that a lawyer reviews before real customers.
@@ -1318,3 +1330,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.5 | 2026-11-30 | Leaving and deleting (EA-FR-ADM-008, EA-FR-ADM-009) and how long information is kept (EA-NFR-PRIV-006): a household that leaves is stopped and shown as "Delete due" after 90 days; the admin deletes households, keeping the history; ADR 0034 |
 | 1.6 | 2026-12-03 | Remote phone setup (ADR 0035): one-time setup codes and links (EA-FR-HH-003, 004, 005 and MAN-001 updated; new EA-FR-HH-007 claim, 008 new code, 009 setup links); `pairing.setup_code_hours` (24) |
 | 1.7 | 2026-12-03 | Sign-in codes (ADR 0036): new EA-FR-AUTH-010; `web.signin_code_attempts` (5) |
+| 1.8 | 2026-12-03 | Family app on Google Play (ADR 0037): new EA-FR-BRD-004 and EA-FR-ADM-010 (a sign-in for app review); `family_app` settings and `admin.review_signin_days` (30) |

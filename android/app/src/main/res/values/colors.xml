@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The brand's colours (config/brand.toml on the website). -->
+    <color name="navy">#0B1F3A</color>
+    <color name="teal">#5FC0C8</color>
+</resources>

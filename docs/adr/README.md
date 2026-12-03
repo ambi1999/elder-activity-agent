@@ -48,6 +48,7 @@ This folder records the significant design decisions for the Elder Activity Agen
 | [0034](0034-leaving-and-deleting-households.md) | Delete households from the admin pages, and delete a household's information 90 days after it leaves | Accepted (implemented; lawyer review pending) |
 | [0035](0035-remote-phone-setup-codes.md) | Add a phone remotely with a one-time setup code or link, swapped for its token | Accepted |
 | [0036](0036-sign-in-codes.md) | Send a 6-digit sign-in code with every sign-in link | Accepted |
+| [0037](0037-family-app-on-google-play.md) | The family app on Google Play is the website in a Trusted Web Activity | Accepted |
 
 ## Template for new records
 

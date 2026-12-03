@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 108 dp canvas; everything stays inside the 66 dp circle every launcher shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The family member -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M35,40 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 z M28,64 a16,14 0 0,1 32,0 z" />
+    <!-- The older person -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M58.5,45 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0 z M53,64 a13,11 0 0,1 26,0 z" />
+    <!-- Their day's activity -->
+    <path
+        android:pathData="M29,74 H43 L47,68 L51,80 L55,72 L58,74 H79"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

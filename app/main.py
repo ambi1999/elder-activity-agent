@@ -6,7 +6,7 @@ Routes:
     POST /chat            ask the agent (needs APP_API_KEY)
     POST /v1/readings     phone-sensor-logger protocol v1 uploads (ADR 0023)
     POST /v1/setup/claim  a phone swaps its setup code for its connection details (ADR 0035)
-    GET  /.well-known/assetlinks.json   lets setup links open the phone app (Android App Links)
+    GET  /.well-known/assetlinks.json   links this site to the phone app and the family app (Android App Links)
     POST /ingest          Sensor Logger uploads, until no test phone uses it (ADR 0014)
     Alert routes (check job, Telegram webhook, email links): see app/alert_routes.py
     The family and care web app (sign-in, people, alerts): see app/web.py
@@ -278,19 +278,26 @@ def setup_claim(request: Request, body: SetupClaim) -> JSONResponse:
 
 @app.get("/.well-known/assetlinks.json", include_in_schema=False)
 def asset_links() -> JSONResponse:
-    """Android App Links: setup links may open the phone app (404 until its fingerprint is set)."""
-    fingerprint = settings.pairing.android_cert_sha256
-    if not fingerprint:
+    """Android App Links for both apps whose fingerprint is set (404 until one is).
+
+    The phone app (``pairing``) opens setup links (ADR 0035); the family app
+    (``family_app``) shows this site full screen and opens sign-in links (ADR 0037).
+    """
+    apps = [
+        (settings.pairing.android_package, settings.pairing.android_cert_sha256),
+        (settings.family_app.android_package, settings.family_app.android_cert_sha256),
+    ]
+    statements = [
+        {
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {"namespace": "android_app", "package_name": package, "sha256_cert_fingerprints": [fingerprint]},
+        }
+        for package, fingerprint in apps
+        if fingerprint
+    ]
+    if not statements:
         return JSONResponse({"detail": "Not set up"}, status_code=404)
-    statement = {
-        "relation": ["delegate_permission/common.handle_all_urls"],
-        "target": {
-            "namespace": "android_app",
-            "package_name": settings.pairing.android_package,
-            "sha256_cert_fingerprints": [fingerprint],
-        },
-    }
-    return JSONResponse([statement])
+    return JSONResponse(statements)
 
 
 def _parse_envelope(body: bytes) -> protocol_v1.BatchEnvelope:

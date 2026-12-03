@@ -27,3 +27,12 @@ updates:
       # .python-version and pyproject.toml, so CI tests what is deployed.
       - dependency-name: "python"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+
+  # The family app's Android build (ADR 0037): Gradle plugin and the Trusted Web Activity library.
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    schedule:
+      interval: "weekly"
+    groups:
+      family-app:
+        patterns: ["*"]

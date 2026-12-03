@@ -45,6 +45,11 @@ class ServerSettings(_Section):
         return f"{self.public_url}/v1/readings"
 
 
+# An Android application ID, and a signing certificate's SHA-256 fingerprint (or empty).
+ANDROID_PACKAGE = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"
+CERT_SHA256 = r"^([0-9A-F]{2}(:[0-9A-F]{2}){31})?$"
+
+
 class PairingSettings(_Section):
     """How phones are added to a household (ADR 0024, ADR 0035)."""
 
@@ -53,8 +58,8 @@ class PairingSettings(_Section):
     setup_claims_per_hour_per_ip: int = Field(ge=3, le=100)
     install_url: str = Field(max_length=300, pattern=r"^(https://\S+)?$")
     android_app_name: str = Field(min_length=1, max_length=30)
-    android_package: str = Field(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
-    android_cert_sha256: str = Field(pattern=r"^([0-9A-F]{2}(:[0-9A-F]{2}){31})?$")
+    android_package: str = Field(pattern=ANDROID_PACKAGE)
+    android_cert_sha256: str = Field(pattern=CERT_SHA256)
     device_profile: Literal["minimal", "activity", "full"]
 
     @property
@@ -163,11 +168,24 @@ class AdminSettings(_Section):
 
     recent_signin_hours: int = Field(ge=1, le=72)
     support_email: str = Field(max_length=200, pattern=r"^([^@\s]+@[^@\s]+)?$")
+    review_signin_days: int = Field(ge=1, le=60)
 
     @property
     def recent_signin(self) -> timedelta:
         """How recently an admin must have signed in to use the admin pages."""
         return timedelta(hours=self.recent_signin_hours)
+
+    @property
+    def review_signin_lifetime(self) -> timedelta:
+        """How long a sign-in for Google Play's app review works."""
+        return timedelta(days=self.review_signin_days)
+
+
+class FamilyAppSettings(_Section):
+    """The family app on Google Play, the website in a Trusted Web Activity (ADR 0037)."""
+
+    android_package: str = Field(pattern=ANDROID_PACKAGE)
+    android_cert_sha256: str = Field(pattern=CERT_SHA256)
 
 
 class PrivacySettings(_Section):
@@ -190,6 +208,7 @@ class Settings(_Section):
     email: EmailSettings
     web: WebSettings
     admin: AdminSettings
+    family_app: FamilyAppSettings
     privacy: PrivacySettings
 
 

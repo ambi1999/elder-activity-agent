@@ -37,7 +37,7 @@ Everything an admin did to a household (ADR 0032). Rows are only added, never ch
 | `household_id` | uuid | no | The household the action was about. Empty if it has since been deleted. |
 | `household_name` | text | yes | The household's name at the time, kept if the household is deleted. |
 | `admin_email` | text | yes | Email address of the admin who did it. |
-| `action` | text | yes | created, paid_until, stopped, resumed, left, rejoined or deleted. |
+| `action` | text | yes | created, paid_until, stopped, resumed, left, rejoined, deleted or review_signin. |
 | `detail` | text | yes | What changed, such as the new paid-until date. |
 | `note` | text | yes | The admin's reason, such as paid $5 by bank transfer on 1 Dec. |
 | `created_at` | timestamp with time zone | yes | When it happened. |

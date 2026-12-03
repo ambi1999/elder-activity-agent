@@ -1,7 +1,7 @@
 """Admin pages for the paid pilot, what a stopped household means (ADR 0032), and leaving and deleting (ADR 0034).
 
 Verifies: EA-FR-ADM-001, EA-FR-ADM-002, EA-FR-ADM-003, EA-FR-ADM-004, EA-FR-ADM-005, EA-FR-ADM-006,
-    EA-FR-ADM-007, EA-FR-ADM-008, EA-FR-ADM-009, EA-NFR-SEC-009, EA-NFR-PRIV-006
+    EA-FR-ADM-007, EA-FR-ADM-008, EA-FR-ADM-009, EA-FR-ADM-010, EA-NFR-SEC-009, EA-NFR-PRIV-006
 """
 
 import re
@@ -85,6 +85,7 @@ def admin_paths(f) -> list[tuple[str, str]]:
         ("post", f"/admin/households/{h}/left"),
         ("post", f"/admin/households/{h}/rejoined"),
         ("post", f"/admin/households/{h}/delete"),
+        ("post", f"/admin/households/{h}/review-signin"),
         ("post", "/admin/families/new"),
     ]
 
@@ -489,3 +490,48 @@ def test_privacy_policy_shows_the_figures_from_the_settings(migrated_db, monkeyp
     monkeypatch.setattr(web, "get_settings", lambda: settings)
     page = new_client().get("/privacy").text
     assert "120 days later" in page and "up to 14 days" in page
+
+
+# ---------- a sign-in for Google Play's app review (ADR 0037) ----------
+
+
+def review_signin(client, csrf, household, **form):
+    data = {"csrf": csrf, "email": "son@example.com", "note": "family app 1.0.0 review", **form}
+    return client.post(f"/admin/households/{household}/review-signin", data=data)
+
+
+def test_a_review_signin_lasts_30_days_works_once_and_is_recorded_without_its_code(migrated_db, setup):
+    client, csrf = signed_in(migrated_db, setup["boss"])
+    household = setup["household"]
+    assert "Make a review sign-in" in client.get(f"/admin/households/{household}").text
+    before = datetime.now(UTC)
+    page = review_signin(client, csrf, household, email=" Son@Example.com ")
+    assert page.status_code == 200 and page.headers["cache-control"] == "no-store"
+    code = re.search(r'id="review-code">(\d{6})<', page.text).group(1)
+    assert LINK.search(page.text) and "son@example.com" in page.text
+
+    with migrated_db.connect() as conn:
+        expires_at = conn.execute(
+            text("SELECT expires_at FROM signin_links WHERE user_id = :user"), {"user": setup["son"].id}
+        ).scalar_one()
+    assert before + timedelta(days=30) <= expires_at <= datetime.now(UTC) + timedelta(days=30)
+    [(action, detail, note, who)] = events(migrated_db, household)
+    assert (action, note, who) == ("review_signin", "family app 1.0.0 review", ADMIN)
+    assert detail == f"for son@example.com; works once until {expires_at.date().isoformat()}"
+    assert code not in detail
+
+    # Google's reviewer types the email address and the code, once.
+    assert new_client().post("/signin/code", data={"email": "son@example.com", "code": code}).status_code == 303
+    assert new_client().post("/signin/code", data={"email": "son@example.com", "code": code}).status_code == 400
+
+
+def test_a_review_signin_is_only_for_a_member_with_a_note(migrated_db, setup):
+    client, csrf = signed_in(migrated_db, setup["boss"])
+    household = setup["household"]
+    assert review_signin(client, csrf, household, email="stranger@example.com").status_code == 400
+    assert review_signin(client, csrf, household, email=ADMIN).status_code == 400
+    assert review_signin(client, csrf, household, note=" ").status_code == 400
+    assert review_signin(client, "wrong", household).status_code == 403
+    assert events(migrated_db, household) == []
+    with migrated_db.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM signin_links")).scalar() == 0

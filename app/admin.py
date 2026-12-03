@@ -269,6 +269,46 @@ def record_created(conn: Connection, household: HouseholdRow, note: str, admin: 
     _record(conn, household, admin, "created", "", check_note(note), now)
 
 
+@dataclass(frozen=True)
+class ReviewSignIn:
+    """A sign-in made for Google Play's app review (secret: show it once, never log it).
+
+    Attributes:
+        email: The member it signs in.
+        signin: Its link and 6-digit code.
+        expires_at: When it stops working, if it hasn't been used.
+    """
+
+    email: str
+    signin: auth.SignIn
+    expires_at: datetime
+
+
+def create_review_signin(
+    conn: Connection, household: HouseholdRow, email: str, note: str, admin: str, now: datetime, settings: Settings
+) -> ReviewSignIn:
+    """Make a sign-in for one of the household's members that works once, for ``admin.review_signin_days``.
+
+    For Google Play's app review of the family app, which can't receive our email
+    (ADR 0037): the admin gives the reviewer the email address and the code.
+    Recorded in the history, without the code.
+
+    Raises:
+        ValueError: If the email isn't a member's, or the note is missing or too long.
+    """
+    note = check_note(note)
+    wanted = auth.normalize_email(email)
+    member = next((m for m in auth.list_members(conn, household.id) if m.user.email == wanted), None)
+    if member is None:
+        raise ValueError("Choose one of this household's members.")
+    lifetime = settings.admin.review_signin_lifetime
+    signin = auth.create_signin(conn, member.user, now, settings, lifetime=lifetime)
+    expires_at = now + lifetime
+    detail = f"for {member.user.email}; works once until {expires_at.date().isoformat()}"
+    _record(conn, household, admin, "review_signin", detail, note, now)
+    return ReviewSignIn(email=member.user.email, signin=signin, expires_at=expires_at)
+
+
 def mark_left(
     conn: Connection, household: HouseholdRow, note: str, admin: str, now: datetime, settings: Settings
 ) -> bool:
