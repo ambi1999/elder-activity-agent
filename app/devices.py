@@ -13,7 +13,7 @@ import hashlib
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import text
@@ -37,6 +37,33 @@ class Device:
     status: str = "active"
 
 
+# Setup codes (ADR 0035): 8 characters from an alphabet without look-alikes
+# (no 0/O, 1/I/L), so they can be read out on a phone call. 31^8 is about 850
+# billion codes; with single use, expiry and a per-network attempt limit they
+# can't practically be guessed.
+SETUP_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+SETUP_CODE_LENGTH = 8
+
+
+def new_setup_code() -> str:
+    """A random setup code, such as "K7PQ4XM9" (shown as "K7PQ-4XM9")."""
+    return "".join(secrets.choice(SETUP_CODE_ALPHABET) for _ in range(SETUP_CODE_LENGTH))
+
+
+def normalise_setup_code(typed: str) -> str | None:
+    """The code as stored, from what someone typed ("k7pq 4xm9" → "K7PQ4XM9"), or None if it can't be one."""
+    code = "".join(typed.split()).replace("-", "").upper()
+    if len(code) != SETUP_CODE_LENGTH or any(c not in SETUP_CODE_ALPHABET for c in code):
+        return None
+    return code
+
+
+def show_setup_code(code: str) -> str:
+    """The code as people see it, in two halves: "K7PQ-4XM9"."""
+    half = SETUP_CODE_LENGTH // 2
+    return f"{code[:half]}-{code[half:]}"
+
+
 def hash_token(token: str) -> str:
     """The SHA-256 hash stored in place of a token."""
     return hashlib.sha256(token.encode()).hexdigest()
@@ -48,6 +75,8 @@ def create_device(
     timezone: str,
     person_id: uuid.UUID | None = None,
     pending_expires_at: datetime | None = None,
+    setup_code: str | None = None,
+    added_by: uuid.UUID | None = None,
 ) -> tuple[Device, str]:
     """Create a device and its token.
 
@@ -58,6 +87,8 @@ def create_device(
         person_id: The person who carries it, for phones added to a household.
         pending_expires_at: If given, the device starts pending and its token
             stops working at this time unless its first batch arrives first.
+        setup_code: A setup code the phone can swap for a new token (only its hash is stored).
+        added_by: The user adding it, emailed when it connects.
 
     Returns:
         The device and its token. The token is returned only here and never
@@ -67,8 +98,10 @@ def create_device(
     status = "pending" if pending_expires_at else "active"
     row = conn.execute(
         text("""
-            INSERT INTO devices (name, timezone, token_hash, person_id, status, pending_expires_at)
-            VALUES (:name, :timezone, :token_hash, :person_id, :status, :pending_expires_at)
+            INSERT INTO devices
+                (name, timezone, token_hash, person_id, status, pending_expires_at, setup_code_hash, added_by)
+            VALUES
+                (:name, :timezone, :token_hash, :person_id, :status, :pending_expires_at, :setup_code_hash, :added_by)
             RETURNING id, name, timezone, status
         """),
         {
@@ -78,6 +111,8 @@ def create_device(
             "person_id": person_id,
             "status": status,
             "pending_expires_at": pending_expires_at,
+            "setup_code_hash": hash_token(setup_code) if setup_code else None,
+            "added_by": added_by,
         },
     ).one()
     return Device(*row), token
@@ -135,3 +170,60 @@ def list_devices(conn: Connection) -> list[dict[str, Any]]:
         .all()
     )
     return [dict(row) for row in rows]
+
+
+def claim_setup_code(
+    conn: Connection, code: str, now: datetime, first_data_within: timedelta
+) -> tuple[Device, str] | None:
+    """Swap a pending phone's setup code for a new token (ADR 0035). The code works once.
+
+    The token made when the phone was added is replaced, so only the phone that
+    used the code can send data. The phone then has until the code's expiry, or
+    ``first_data_within`` from now if that's later, to send its first batch.
+
+    Args:
+        conn: Open connection; the caller commits.
+        code: The setup code, as returned by :func:`normalise_setup_code`.
+        now: Current time in UTC.
+        first_data_within: ``pairing.pending_token_expiry``.
+
+    Returns:
+        The device and its new token, or None if the code is unknown, used, replaced or expired.
+    """
+    token = secrets.token_urlsafe(32)
+    row = conn.execute(
+        text("""
+            UPDATE devices SET
+                token_hash = :token_hash,
+                setup_code_hash = NULL,
+                pending_expires_at = GREATEST(pending_expires_at, :first_data_by)
+            WHERE setup_code_hash = :code_hash AND status = 'pending' AND pending_expires_at > :now
+            RETURNING id, name, timezone, status
+        """),
+        {
+            "token_hash": hash_token(token),
+            "code_hash": hash_token(code),
+            "now": now,
+            "first_data_by": now + first_data_within,
+        },
+    ).first()
+    return (Device(*row), token) if row else None
+
+
+def renew_setup_code(
+    conn: Connection, device_id: uuid.UUID, now: datetime, lifetime: timedelta
+) -> tuple[str, datetime] | None:
+    """Give a pending phone a new setup code; the old code stops working (ADR 0035).
+
+    Returns:
+        The new code and when it expires, or None if the phone isn't pending.
+    """
+    code, expires_at = new_setup_code(), now + lifetime
+    changed = conn.execute(
+        text("""
+            UPDATE devices SET setup_code_hash = :code_hash, pending_expires_at = :expires_at
+            WHERE id = :id AND status = 'pending'
+        """),
+        {"code_hash": hash_token(code), "expires_at": expires_at, "id": device_id},
+    ).rowcount
+    return (code, expires_at) if changed else None

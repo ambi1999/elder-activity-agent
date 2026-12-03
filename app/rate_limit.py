@@ -64,3 +64,6 @@ uploads = RateLimiter()
 # Sign-in requests in any hour: per email address, and per network address (ADR 0025).
 signin_by_email = RateLimiter(timedelta(hours=1))
 signin_by_ip = RateLimiter(timedelta(hours=1))
+
+# Setup-code claims in any hour, per network address, right or wrong (ADR 0035).
+setup_claims_by_ip = RateLimiter(timedelta(hours=1))

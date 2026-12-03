@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+{# ADR 0035: what a setup link shows when it opens in a browser instead of the app. The code isn't looked up. #}
+{% if code %}
+<p>Someone in your family is setting up <b>{{ brand.product.name }}</b> on this phone. It takes two steps:</p>
+<ol class="steps">
+  <li>Install the <b>{{ brand.product.name }}</b> app from Google Play{% if install_url %}:
+    <a class="btn" href="{{ install_url }}">Get the app</a>{% else %}.{% endif %}</li>
+  <li>Tap the link in the message again. Or open the app, go to <b>Settings › Connection › Enter setup code</b>
+    and enter this code:
+    <div class="card"><div class="mono big">{{ code }}</div></div></li>
+</ol>
+<p>The app then shows what it will share, and asks you to agree. The code works once, and only for a limited time;
+  if it no longer works, ask for a new one.</p>
+{% else %}
+<p>This isn't a working setup link. Ask the person who sent it for a new one.</p>
+{% endif %}
+{% endblock %}

@@ -37,7 +37,7 @@ from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import access, admin, alerts, auth, db, legal, messages, overview, rate_limit, rules
+from app import access, admin, alerts, auth, db, devices, legal, messages, overview, rate_limit, rules
 from app.alert_routes import get_notifiers
 from app.brand import get_brand, tokens_css
 from app.settings import get_settings
@@ -477,6 +477,25 @@ def _legal_context(title: str) -> dict[str, Any]:
         "support": get_settings().admin.support_email,
         "keeping": get_settings().privacy,  # how long information is kept (config/settings.toml [privacy])
     }
+
+
+@router.get("/setup/{code}", response_class=HTMLResponse, include_in_schema=False)
+def setup_link_page(request: Request, code: str) -> Response:
+    """A phone's setup link, opened in a browser: how to install the app and enter the code (ADR 0035).
+
+    With the app installed (and Android App Links set up) the link opens the app
+    instead. This page never looks the code up, so it tells a visitor nothing
+    about whether a code is real.
+    """
+    normalised = devices.normalise_setup_code(code)
+    settings = get_settings()
+    context = {
+        "title": "Set up the phone",
+        "code": devices.show_setup_code(normalised) if normalised else None,
+        "install_url": settings.pairing.install_url,
+    }
+    status = 200 if normalised else 404
+    return render(request, "setup_link.html", context, session_for(request, require_terms=False), status=status)
 
 
 @router.get("/terms", response_class=HTMLResponse, include_in_schema=False)

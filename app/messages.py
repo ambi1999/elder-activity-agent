@@ -178,6 +178,26 @@ def household_deleted(product: str, people: str) -> Message:
     )
 
 
+def phone_connected(product: str, phone: str, person: str, link: str) -> Message:
+    """The email to whoever added a phone, when it sends its first data (ADR 0035)."""
+    return Message(
+        subject=f"{product}: {phone} is connected",
+        text=(
+            f"{phone} has connected and sent its first data. {person}'s day will show their activity "
+            f"from now on:\n{link}\n\nIf you didn't set up this phone, remove it on the Phones page."
+        ),
+    )
+
+
+def setup_message(product: str, person: str, link: str, code: str, until: str) -> str:
+    """The text the family sends to the phone with Share or Copy (ADR 0035)."""
+    return (
+        f"Set up {product} on {person}'s phone: install the {product} app from Google Play, then tap this link "
+        f"(or open the app and enter the code {code} under Settings, then Connection). "
+        f"It works once, until {until}.\n{link}"
+    )
+
+
 def household_resumed(product: str, people: str) -> Message:
     """The email to a household's owners when an admin restarts it (ADR 0032)."""
     return Message(

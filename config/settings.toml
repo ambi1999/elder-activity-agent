@@ -19,10 +19,32 @@
 public_url = "https://elder-activity-agent.onrender.com"
 
 [pairing]
-# Minutes a newly added phone has to send its first data before its setup QR
-# code stops working (ADR 0024). Shorter is safer if a photo of the code leaks;
-# longer gives a slow helper more time. Allowed: 5 to 1440 (one day).
+# How long a new phone's setup code, link and QR code work after "Add a phone"
+# (ADR 0035). The family can send the code or link to a phone anywhere; it works
+# once. Allowed: 1 to 168 (a week).
+setup_code_hours = 24
+
+# After the phone uses its setup code, how many minutes it has to send its first
+# data before its token stops working (ADR 0024). The phone sends at once after
+# the owner agrees, so this rarely matters. Allowed: 5 to 1440 (one day).
 pending_token_expiry_minutes = 30
+
+# Setup-code attempts allowed per hour from one network address, right or wrong,
+# so codes can't be guessed. Allowed: 3 to 100.
+setup_claims_per_hour_per_ip = 10
+
+# Where to install the phone app, shown on the setup link's page for a phone that
+# doesn't have it yet: the Google Play closed-test opt-in link during the pilot,
+# the public Play link later. https:// only, or "" to say "from Google Play".
+install_url = ""
+
+# The phone app's ID and its signing certificate's SHA-256 fingerprint (from Play
+# Console → Test and release → App integrity → App signing key certificate), so
+# setup links open the app directly (Android App Links, /.well-known/assetlinks.json).
+# Leave the fingerprint empty until the app is on Google Play: the link then opens
+# a page that says to enter the code. Format: 32 pairs like "AB:CD:...".
+android_package = "au.com.techdatainnovate.elderactivity"
+android_cert_sha256 = ""
 
 # Settings profile recommended to the phone in the QR code: which sensors the
 # logger switches on. "activity" has no location (ADR 0022, ADR 0023).

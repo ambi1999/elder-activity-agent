@@ -156,11 +156,12 @@ def test_adding_a_phone_shows_its_setup_code_once(migrated_db, family):
     status_url = re.search(r'data-status="([^"]+)"', page.text).group(1)
     assert client.get(status_url).json() == {"status": "pending"}
 
-    # Only a hash of the token is stored: the token on the page isn't in the database.
-    token = re.search(r'<div class="label">Token</div><div class="mono">([^<]+)</div>', page.text).group(1)
+    # The page shows a setup code, never the token; only the code's hash is stored (ADR 0035).
+    code = re.search(r'id="setup-code">([^<]+)<', page.text).group(1)
+    assert "Token" not in page.text
     with migrated_db.connect() as conn:
-        stored = conn.execute(text("SELECT token_hash FROM devices WHERE name = 'Spare phone'")).scalar()
-    assert token not in stored
+        stored = conn.execute(text("SELECT setup_code_hash FROM devices WHERE name = 'Spare phone'")).scalar()
+    assert code.replace("-", "") not in stored
 
     phones = client.get(f"/people/{mum}/phones").text
     assert "Spare phone" in phones and "Waiting for the phone to connect" in phones

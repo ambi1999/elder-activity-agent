@@ -298,18 +298,20 @@ sequenceDiagram
     actor P as Phone's owner
 
     O->>W: Add phone (signed in, CSRF token)
-    W->>D: INSERT device (pending, SHA-256(token), expires after pending_token_expiry_minutes)
-    W-->>O: Provisioning v1 QR code, shown once<br/>(endpoint, token, device name)
-    O->>L: Scan QR code (or type details)
+    W->>D: INSERT device (pending, SHA-256(setup code),<br/>expires after setup_code_hours, added_by)
+    W-->>O: Setup code, link and QR code (holding the link), shown once
+    O->>L: Send the link or code (SMS, WhatsApp, email),<br/>or scan the QR code in person
+    L->>W: POST /v1/setup/claim {code} (ADR 0035)
+    W->>D: Pending, not expired, code matches? → new SHA-256(token), code cleared
+    W-->>L: Provisioning v1 (endpoint, token, device name)
     L->>P: What will be shared, to whom, how often
     P-->>L: Agree
     L->>L: Store token in Android Keystore
     L->>W: POST /v1/readings (heartbeat batch)
     W->>D: Pending and not expired? → mark active
     W-->>L: 200
-    O->>W: Page refresh (HTMX)
-    W-->>O: "Phone connected"
-    Note over W,D: No first batch within pending_token_expiry_minutes<br/>(setting, default 30):<br/>the token expires and the owner gets a new code
+    W-->>O: Page says "Connected"; email "Mum's phone is connected"
+    Note over W,D: Code unused after setup_code_hours (24): it stops working;<br/>the owner chooses New code. After a claim, the phone has<br/>pending_token_expiry_minutes (30) to send its first batch
 ```
 
 ### 9.5 Checking for and sending an alert
