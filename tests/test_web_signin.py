@@ -177,7 +177,7 @@ def test_a_code_works_only_for_its_address_and_until_too_many_wrong_tries(daught
     tries = get_settings().web.signin_code_attempts
     for _ in range(tries):
         refused = client.post("/signin/code", data={"email": "daughter@example.com", "code": wrong})
-        assert refused.status_code == 400 and "doesn't work" in refused.text
+        assert refused.status_code == 400 and "Check the email address and the 6 digits" in refused.text
     # Locked: even the right code no longer works, but the link still does.
     assert client.post("/signin/code", data={"email": "daughter@example.com", "code": code}).status_code == 400
     assert new_client().post(emailed_link(notifiers)).status_code == 303
