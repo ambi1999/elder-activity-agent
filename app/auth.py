@@ -148,25 +148,118 @@ def list_members(conn: Connection, household_id: uuid.UUID) -> list[Member]:
 # ---------------------------------------------------------------------------
 
 
-def create_signin_link(
+@dataclass(frozen=True)
+class SignIn:
+    """What a sign-in email carries (secret: email it, never log it).
+
+    Attributes:
+        link: The one-time sign-in link.
+        code: The same sign-in as a 6-digit code to type, e.g. "482913" (ADR 0036).
+    """
+
+    link: str
+    code: str
+
+
+CODE_DIGITS = 6
+
+
+def _code_hash(user_id: uuid.UUID, code: str) -> str:
+    # The user's ID goes in too, so the same code for two people never has the same hash.
+    return hash_token(f"{user_id}:{code}")
+
+
+def normalize_code(typed: str) -> str | None:
+    """The 6-digit code from what someone typed ("482 913" → "482913"), or None if it can't be one."""
+    code = "".join(typed.split()).replace("-", "")
+    return code if len(code) == CODE_DIGITS and code.isdigit() else None
+
+
+def create_signin(
     conn: Connection, user: User, now: datetime, settings: Settings, lifetime: timedelta | None = None
-) -> str:
-    """Create a one-time sign-in link for a user and return its URL (secret: email it, never log it).
+) -> SignIn:
+    """Create a one-time sign-in for a user: a link, and the same sign-in as a 6-digit code.
+
+    Using either uses both. Only hashes are stored.
 
     Args:
         conn: Open connection; the caller commits.
-        user: Who the link signs in.
+        user: Who it signs in.
         now: Current time (UTC).
         settings: For the public URL and the normal lifetime.
         lifetime: How long it works; default ``web.signin_link_minutes`` (invitations last longer).
     """
     token = secrets.token_urlsafe(32)
+    code = f"{secrets.randbelow(10**CODE_DIGITS):0{CODE_DIGITS}d}"
     expires = now + (lifetime or settings.web.signin_link_expiry)
     conn.execute(
-        text("INSERT INTO signin_links (token_hash, user_id, expires_at) VALUES (:hash, :user, :expires)"),
-        {"hash": hash_token(token), "user": user.id, "expires": expires},
+        text("""
+            INSERT INTO signin_links (token_hash, user_id, expires_at, code_hash)
+            VALUES (:hash, :user, :expires, :code_hash)
+        """),
+        {"hash": hash_token(token), "user": user.id, "expires": expires, "code_hash": _code_hash(user.id, code)},
     )
-    return f"{settings.server.public_url}/signin/link/{token}"
+    return SignIn(link=f"{settings.server.public_url}/signin/link/{token}", code=code)
+
+
+def create_signin_link(
+    conn: Connection, user: User, now: datetime, settings: Settings, lifetime: timedelta | None = None
+) -> str:
+    """Create a one-time sign-in and return just its link (secret: email it, never log it)."""
+    return create_signin(conn, user, now, settings, lifetime).link
+
+
+def use_signin_code(conn: Connection, email: str, code: str, now: datetime, settings: Settings) -> User | None:
+    """Sign in with an emailed code: returns the user once, else None (ADR 0036).
+
+    The code works only for its email address, while its link is valid and unused, and
+    until ``web.signin_code_attempts`` wrong codes have been typed for that address.
+    A wrong code counts against every open sign-in for the address. Using the code also
+    uses the link.
+
+    Args:
+        conn: Open connection; the caller commits (wrong tries are counted even when None).
+        email: The address typed, normalised.
+        code: The code, as returned by :func:`normalize_code`.
+        now: Current time (UTC).
+        settings: For the number of tries.
+    """
+    user = find_user(conn, email)
+    if user is None:
+        return None
+    row = conn.execute(
+        text("""
+            UPDATE signin_links SET used_at = :now
+            WHERE token_hash = (
+                SELECT token_hash FROM signin_links
+                WHERE user_id = :user AND code_hash = :code_hash AND used_at IS NULL
+                  AND expires_at > :now AND code_attempts < :tries
+                ORDER BY created_at DESC LIMIT 1
+                FOR UPDATE
+            )
+            RETURNING user_id
+        """),
+        {
+            "now": now,
+            "user": user.id,
+            "code_hash": _code_hash(user.id, code),
+            "tries": settings.web.signin_code_attempts,
+        },
+    ).first()
+    if row is None:
+        conn.execute(
+            text("""
+                UPDATE signin_links SET code_attempts = code_attempts + 1
+                WHERE user_id = :user AND used_at IS NULL AND expires_at > :now
+            """),
+            {"user": user.id, "now": now},
+        )
+        return None
+    signed_in = conn.execute(
+        text("UPDATE users SET last_signin_at = :now WHERE id = :id RETURNING id, email, display_name"),
+        {"now": now, "id": user.id},
+    ).one()
+    return User(*signed_in)
 
 
 def signin_link_is_valid(conn: Connection, token: str, now: datetime) -> bool:

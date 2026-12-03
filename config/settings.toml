@@ -145,6 +145,11 @@ signin_emails_per_hour = 5
 # Sign-in requests (any address) from one network address per hour. Allowed: 5 to 500.
 signin_requests_per_hour_per_ip = 30
 
+# Each sign-in email also has a 6-digit code to type instead of tapping the link
+# (ADR 0036). This many wrong codes for one email address while it's valid, and
+# the code stops working (the link still works). Allowed: 3 to 10.
+signin_code_attempts = 5
+
 # How often the care overview refreshes itself while open. Allowed: 15 to 600 seconds.
 overview_refresh_seconds = 60
 

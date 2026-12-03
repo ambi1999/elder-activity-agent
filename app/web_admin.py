@@ -419,13 +419,18 @@ def admin_family_create(
             admin.record_created(conn, row, note, session.user.email, now)
             if until is not None:
                 admin.set_paid_until(conn, row, until, note, session.user.email, now)
-            link = auth.create_signin_link(conn, owner, now, settings, lifetime=settings.web.invite_link_expiry)
+            signin = auth.create_signin(conn, owner, now, settings, lifetime=settings.web.invite_link_expiry)
     except ValueError as err:
         context = {"title": "Create a family", "tab": "admin", "up": "/admin", "form": form, "error": str(err)}
         context["zones"] = TIMEZONES
         return render(request, "admin_family.html", context, session, status=400)
     message = messages.invitation(
-        get_brand().product.name, session.user.display_name, person.strip(), link, settings.web.invite_link_hours
+        get_brand().product.name,
+        session.user.display_name,
+        person.strip(),
+        signin.link,
+        settings.web.invite_link_hours,
+        signin.code,
     )
     background.add_task(_send, owner.email, message)
     return go(f"/admin/households/{new_household.id}?done=created")

@@ -112,25 +112,49 @@ def telegram_linked(name: str) -> Message:
     )
 
 
-def signin_link(product: str, link: str, minutes: int) -> Message:
-    """The email with a one-time sign-in link for the web app (story C3-1)."""
+def _show_code(code: str) -> str:
+    """A 6-digit code as people read it: "482 913"."""
+    return f"{code[:3]} {code[3:]}"
+
+
+def signin_link(product: str, link: str, minutes: int, code: str = "") -> Message:
+    """The email with a one-time sign-in code and link for the web app (story C3-1, ADR 0036)."""
+    if not code:
+        return Message(
+            subject=f"Sign in to {product}",
+            text=(
+                f"Open this link to sign in to {product}. It works once, for {minutes} minutes:\n\n{link}\n\n"
+                "If you didn't ask to sign in, ignore this email: nobody can sign in without the link."
+            ),
+        )
     return Message(
-        subject=f"Sign in to {product}",
+        subject=f"Your {product} sign-in code: {_show_code(code)}",
         text=(
-            f"Open this link to sign in to {product}. It works once, for {minutes} minutes:\n\n{link}\n\n"
-            "If you didn't ask to sign in, ignore this email: nobody can sign in without the link."
+            f"Your sign-in code for {product} is:\n\n    {_show_code(code)}\n\n"
+            f"Type it on the sign-in page, or open this link instead. Either works once, for {minutes} minutes:"
+            f"\n\n{link}\n\n"
+            "If you didn't ask to sign in, ignore this email: nobody can sign in without this code or link. "
+            "We will never ask you for it by phone or message."
         ),
     )
 
 
-def invitation(product: str, by: str, people: str, link: str, hours: int) -> Message:
-    """The email inviting someone to see a household in the web app (step D2)."""
+def invitation(product: str, by: str, people: str, link: str, hours: int, code: str = "") -> Message:
+    """The email inviting someone to see a household in the web app (step D2); with a sign-in code (ADR 0036)."""
+    how = (
+        f"Open this link to sign in. It works once, for {hours} hours:\n\n{link}"
+        if not code
+        else (
+            f'Open this link to sign in. Or, on the sign-in page, choose "I have a code" and enter this '
+            f"email address and the code {_show_code(code)}. Either works once, for {hours} hours:\n\n{link}"
+        )
+    )
     return Message(
         subject=f"{by} invited you to {product}",
         text=(
             f"{by} invited you to see how {people} is doing in {product}, and to get its alerts if they add you "
-            f"as a contact.\n\nOpen this link to sign in. It works once, for {hours} hours:\n\n{link}\n\n"
-            f"Later, sign in with this email address at the same site: a new link is emailed each time."
+            f"as a contact.\n\n{how}\n\n"
+            f"Later, sign in with this email address at the same site: a new code and link are emailed each time."
         ),
     )
 

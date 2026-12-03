@@ -114,6 +114,8 @@ Status: ✅ implemented · 🟡 planned · ⚪ accepted risk (see section 5)
 | Strangers keep the database awake (cost) | `/health` never touches the database; `/health/db` needs the API key | ✅ |
 | Strangers use up Gemini quota | `/chat` needs the API key | ✅ |
 | Sign-in link requests used to flood someone's inbox or our email quota | Rate limits per address (`web.signin_emails_per_hour`) and per network (`web.signin_requests_per_hour_per_ip`) | ✅ (step D1) |
+| Sign-in code guessed (6 digits) (ADR 0036) | Works only for its email address, for 15 minutes, once; locked after `web.signin_code_attempts` (5) wrong codes for the address; codes typed are limited per network (`web.signin_requests_per_hour_per_ip`); the same answer for unknown addresses; stored only as a hash of user ID and code. A guess succeeds about 5 times in a million per email sent | ✅ |
+| Someone tricked into reading their code to a scammer | The email says we never ask for the code by phone or message; a code only signs in to the family web app, where members can be removed by an owner | ⚠️ accepted |
 | Alert checks stop running (late alerts) | cron-job.org every 5 minutes with failure emails; GitHub Actions hourly as a backup; both visible in their run histories | ✅ (ADR 0031) |
 | Alert storms when many phones go silent at once (an outage on our side) | Phone-silent alerts paused when most devices stop at the same time; a single developer alert instead. Not needed at a handful of households | 🟡 (before real users) |
 

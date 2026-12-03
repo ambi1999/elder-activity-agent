@@ -532,7 +532,7 @@ def member_invite(
         with db.get_engine().begin() as conn:
             user = auth.add_user(conn, address, name.strip() or address.split("@")[0])
             auth.add_member(conn, user.id, person.household_id, role)
-            link = auth.create_signin_link(conn, user, now, settings, lifetime=settings.web.invite_link_expiry)
+            signin = auth.create_signin(conn, user, now, settings, lifetime=settings.web.invite_link_expiry)
             people = [
                 p.display_name
                 for p in access.people_for(conn, session.user.id)
@@ -552,7 +552,12 @@ def member_invite(
         )
         return render(request, "members.html", context, session, status=400)
     message = messages.invitation(
-        get_brand().product.name, session.user.display_name, " and ".join(people), link, settings.web.invite_link_hours
+        get_brand().product.name,
+        session.user.display_name,
+        " and ".join(people),
+        signin.link,
+        settings.web.invite_link_hours,
+        signin.code,
     )
     background.add_task(_send, user.email, message)
     return go(f"/people/{person.id}/members?done=invited")
