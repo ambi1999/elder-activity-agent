@@ -1,7 +1,8 @@
 """Signing in to the web app by email code or link, sessions, signing out and form protection (C3-1, ADR 0025, 0036).
 
 Verifies: EA-FR-AUTH-001, EA-FR-AUTH-002, EA-FR-AUTH-003, EA-FR-AUTH-004, EA-FR-AUTH-005,
-    EA-FR-AUTH-006, EA-FR-AUTH-007, EA-FR-AUTH-008, EA-FR-AUTH-010, EA-NFR-SEC-003
+    EA-FR-AUTH-006, EA-FR-AUTH-007, EA-FR-AUTH-008, EA-FR-AUTH-010, EA-NFR-SEC-003,
+    EA-FR-BRD-005
 """
 
 import re
@@ -255,3 +256,17 @@ def test_acknowledging_needs_the_csrf_token_and_this_site(daughter, notifiers, m
     assert other_site.status_code == 403
     with migrated_db.connect() as conn:
         assert conn.execute(text("SELECT status FROM alerts WHERE id = :id"), {"id": alert_id}).scalar() == "open"
+
+
+def test_the_sign_in_page_points_the_older_persons_phone_to_the_phone_app(migrated_db, monkeypatch):
+    """One way in for both apps (EA-FR-BRD-005): Mum doesn't sign in, she installs the phone app."""
+    page = new_client().get("/signin").text
+    play = "https://play.google.com/store/apps/details?id=au.com.techdatainnovate.elderactivity.sensor"
+    assert "Is this the phone of the person being looked after?" in page
+    assert f'href="{play}"' in page and "Get Elder Activity Sensor" in page
+    # During the pilot, the closed test's opt-in link instead.
+    opt_in = "https://play.google.com/apps/testing/au.com.techdatainnovate.elderactivity.sensor"
+    settings = get_settings()
+    pairing = settings.pairing.model_copy(update={"install_url": opt_in})
+    monkeypatch.setattr(web, "get_settings", lambda: settings.model_copy(update={"pairing": pairing}))
+    assert f'href="{opt_in}"' in new_client().get("/signin").text

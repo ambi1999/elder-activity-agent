@@ -63,6 +63,11 @@ class PairingSettings(_Section):
     device_profile: Literal["minimal", "activity", "full"]
 
     @property
+    def sensor_app_url(self) -> str:
+        """Where to get the phone app: ``install_url``, or else its Google Play page."""
+        return self.install_url or f"https://play.google.com/store/apps/details?id={self.android_package}"
+
+    @property
     def setup_code_lifetime(self) -> timedelta:
         """How long a setup code works after the phone is added."""
         return timedelta(hours=self.setup_code_hours)

@@ -139,6 +139,7 @@ def render(
     if session is not None:
         with db.get_engine().connect() as conn:
             open_alerts = access.open_alert_count(conn, session.user.id)
+    pairing = get_settings().pairing
     values = {
         "brand": get_brand(),
         "session": session,
@@ -149,6 +150,8 @@ def render(
         "is_admin": session is not None and admin.is_admin(session.user.email),
         "tab": None,
         "up": None,
+        # The phone app, for a visitor who should be installing it instead (sign-in page, setup links).
+        "sensor_app": {"name": pairing.android_app_name, "url": pairing.sensor_app_url},
         **context,
     }
     response = TEMPLATES.TemplateResponse(request, template, values, status_code=status)
@@ -532,12 +535,9 @@ def setup_link_page(request: Request, code: str) -> Response:
     about whether a code is real.
     """
     normalised = devices.normalise_setup_code(code)
-    settings = get_settings()
     context = {
         "title": "Set up the phone",
         "code": devices.show_setup_code(normalised) if normalised else None,
-        "install_url": settings.pairing.install_url,
-        "app_name": settings.pairing.android_app_name,
     }
     status = 200 if normalised else 404
     return render(request, "setup_link.html", context, session_for(request, require_terms=False), status=status)

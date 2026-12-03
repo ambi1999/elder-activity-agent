@@ -12,5 +12,11 @@
   <button class="btn" type="submit">Email me a sign-in code</button>
 </form>
 <p><a href="/signin/code">I have a code</a> (for example, from an invitation)</p>
+{# One way in for both apps (EA-FR-BRD-005): the person being looked after doesn't sign in here. #}
+<div class="card" id="sensor-app">
+  <p><b>Is this the phone of the person being looked after?</b> They don't need to sign in. Install
+    <b>{{ sensor_app.name }}</b> on this phone, then use the setup code the family sends.</p>
+  <a class="btn secondary" href="{{ sensor_app.url }}">Get {{ sensor_app.name }}</a>
+</div>
 <p class="muted">Made by {{ brand.company.name }}. <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p>
 {% endblock %}
