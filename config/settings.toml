@@ -38,12 +38,15 @@ setup_claims_per_hour_per_ip = 10
 # the public Play link later. https:// only, or "" to say "from Google Play".
 install_url = ""
 
+# The phone app's name on Google Play, as families are told to search for it.
+android_app_name = "Elder Activity Sensor"
+
 # The phone app's ID and its signing certificate's SHA-256 fingerprint (from Play
 # Console → Test and release → App integrity → App signing key certificate), so
 # setup links open the app directly (Android App Links, /.well-known/assetlinks.json).
 # Leave the fingerprint empty until the app is on Google Play: the link then opens
 # a page that says to enter the code. Format: 32 pairs like "AB:CD:...".
-android_package = "au.com.techdatainnovate.elderactivity"
+android_package = "au.com.techdatainnovate.elderactivity.sensor"
 android_cert_sha256 = ""
 
 # Settings profile recommended to the phone in the QR code: which sensors the

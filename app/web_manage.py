@@ -281,7 +281,10 @@ def _setup_page(
         qr=segno.make(link, error="m").svg_data_uri(scale=5, border=4),
         until=until,
         hours=settings.pairing.setup_code_hours,
-        share=messages.setup_message(product, person.display_name, link, shown, until),
+        app_name=settings.pairing.android_app_name,
+        share=messages.setup_message(
+            product, settings.pairing.android_app_name, person.display_name, link, shown, until
+        ),
     )
     context["up"] = f"/people/{person.id}/phones"
     return render(request, "phone_qr.html", context, session)

@@ -493,6 +493,7 @@ def setup_link_page(request: Request, code: str) -> Response:
         "title": "Set up the phone",
         "code": devices.show_setup_code(normalised) if normalised else None,
         "install_url": settings.pairing.install_url,
+        "app_name": settings.pairing.android_app_name,
     }
     status = 200 if normalised else 404
     return render(request, "setup_link.html", context, session_for(request, require_terms=False), status=status)
