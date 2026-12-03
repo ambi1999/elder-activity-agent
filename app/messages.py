@@ -189,10 +189,10 @@ def phone_connected(product: str, phone: str, person: str, link: str) -> Message
     )
 
 
-def setup_message(product: str, person: str, link: str, code: str, until: str) -> str:
-    """The text the family sends to the phone with Share or Copy (ADR 0035)."""
+def setup_message(product: str, app: str, person: str, link: str, code: str, until: str) -> str:
+    """The text the family sends to the phone with Share or Copy (ADR 0035). ``app`` is the phone app's name."""
     return (
-        f"Set up {product} on {person}'s phone: install the {product} app from Google Play, then tap this link "
+        f"Set up {product} on {person}'s phone: install the {app} app from Google Play, then tap this link "
         f"(or open the app and enter the code {code} under Settings, then Connection). "
         f"It works once, until {until}.\n{link}"
     )

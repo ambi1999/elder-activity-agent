@@ -52,6 +52,7 @@ class PairingSettings(_Section):
     pending_token_expiry_minutes: int = Field(ge=5, le=1440)
     setup_claims_per_hour_per_ip: int = Field(ge=3, le=100)
     install_url: str = Field(max_length=300, pattern=r"^(https://\S+)?$")
+    android_app_name: str = Field(min_length=1, max_length=30)
     android_package: str = Field(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
     android_cert_sha256: str = Field(pattern=r"^([0-9A-F]{2}(:[0-9A-F]{2}){31})?$")
     device_profile: Literal["minimal", "activity", "full"]

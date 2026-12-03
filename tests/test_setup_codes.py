@@ -189,6 +189,7 @@ def test_the_setup_link_explains_what_to_do_without_looking_the_code_up(migrated
     page = new_client().get("/setup/K7PQ4XM9")  # no sign-in needed, and the code doesn't exist
     assert page.status_code == 200
     assert "K7PQ-4XM9" in page.text and "Enter setup code" in page.text
+    assert "Elder Activity Sensor" in page.text  # the phone app's name, pairing.android_app_name
     assert new_client().get("/setup/nonsense").status_code == 404
 
 
@@ -198,5 +199,5 @@ def test_app_links_are_served_once_the_fingerprint_is_set(migrated_db, monkeypat
     pairing = main.settings.pairing.model_copy(update={"android_cert_sha256": fingerprint})
     monkeypatch.setattr(main, "settings", main.settings.model_copy(update={"pairing": pairing}))
     [statement] = new_client().get("/.well-known/assetlinks.json").json()
-    assert statement["target"]["package_name"] == "au.com.techdatainnovate.elderactivity"
+    assert statement["target"]["package_name"] == "au.com.techdatainnovate.elderactivity.sensor"
     assert statement["target"]["sha256_cert_fingerprints"] == [fingerprint]

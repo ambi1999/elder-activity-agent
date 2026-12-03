@@ -18,7 +18,8 @@ def test_default_settings_are_valid():
     assert settings.pairing.setup_code_lifetime == timedelta(hours=24)
     assert settings.pairing.setup_claims_per_hour_per_ip == 10
     assert settings.pairing.install_url == "" and settings.pairing.android_cert_sha256 == ""
-    assert settings.pairing.android_package == "au.com.techdatainnovate.elderactivity"
+    assert settings.pairing.android_package == "au.com.techdatainnovate.elderactivity.sensor"
+    assert settings.pairing.android_app_name == "Elder Activity Sensor"
     assert settings.server.readings_endpoint.endswith("/v1/readings")
     assert "location" not in settings.ingest.accepted_sensors
     assert settings.web.signin_link_expiry == timedelta(minutes=15)

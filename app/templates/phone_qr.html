@@ -9,7 +9,7 @@
   <h2>Phone not with you? Send it the link</h2>
   <ol class="steps">
     <li>Send the message below to {{ person.display_name }}'s phone, by SMS, WhatsApp or email.</li>
-    <li>On that phone, install the <b>{{ brand.product.name }}</b> app from Google Play, then tap the link
+    <li>On that phone, install the <b>{{ app_name }}</b> app from Google Play, then tap the link
       (or open the app and enter the code under <b>Settings › Connection › Enter setup code</b>).</li>
     <li>Agree on the phone. This page says when it has connected, and you'll get an email.</li>
   </ol>
@@ -25,7 +25,7 @@
   </p>
 
   <h2>Phone with you? Scan the QR code</h2>
-  <p>On {{ person.display_name }}'s phone, open <b>{{ brand.product.name }}</b>, go to
+  <p>On {{ person.display_name }}'s phone, open <b>{{ app_name }}</b>, go to
     <b>Settings › Connection › Scan setup code</b>, scan this, then agree on the phone.</p>
   <div class="qr"><img src="{{ qr }}" alt="Setup QR code for {{ phone_name }}" width="260" height="260"></div>
 
