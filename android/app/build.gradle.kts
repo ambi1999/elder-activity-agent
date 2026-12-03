@@ -65,5 +65,5 @@ android {
 
 dependencies {
     // Trusted Web Activity launcher, from Google's Maven repository.
-    implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.5.0")
+    implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.8.0")
 }
