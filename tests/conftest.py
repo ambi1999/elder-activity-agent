@@ -63,6 +63,7 @@ ALL_LIMITERS = (
     rate_limit.signin_by_email,
     rate_limit.signin_by_ip,
     rate_limit.setup_claims_by_ip,
+    rate_limit.signin_codes_by_ip,
 )
 
 

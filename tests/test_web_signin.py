@@ -1,7 +1,7 @@
-"""Signing in to the web app by email link, sessions, signing out and form protection (story C3-1, ADR 0025).
+"""Signing in to the web app by email code or link, sessions, signing out and form protection (C3-1, ADR 0025, 0036).
 
 Verifies: EA-FR-AUTH-001, EA-FR-AUTH-002, EA-FR-AUTH-003, EA-FR-AUTH-004, EA-FR-AUTH-005,
-    EA-FR-AUTH-006, EA-FR-AUTH-007, EA-FR-AUTH-008, EA-NFR-SEC-003
+    EA-FR-AUTH-006, EA-FR-AUTH-007, EA-FR-AUTH-008, EA-FR-AUTH-010, EA-NFR-SEC-003
 """
 
 import re
@@ -139,6 +139,63 @@ def test_a_link_signs_in_once(daughter, notifiers):
     assert again.status_code == 404
     assert "expired or was already used" in again.text
     assert new_client().get(path).status_code == 404
+
+
+def emailed_code(notifiers) -> str:
+    """The 6-digit code in the last email sent, as written there ("482 913")."""
+    _, message = notifiers["email"].sent[-1]
+    match = re.search(r"\b(\d{3} \d{3})\b", message.text)
+    assert match, message.text
+    return match.group(1)
+
+
+def test_a_code_signs_in_once_and_uses_the_link_too(daughter, notifiers):
+    client = new_client()
+    page = client.post("/signin", data={"email": "daughter@example.com"})
+    assert 'action="/signin/code"' in page.text and "6-digit code" in page.text
+    code = emailed_code(notifiers)
+    _, message = notifiers["email"].sent[-1]
+    assert code in message.subject and LINK.search(message.text)
+
+    response = client.post("/signin/code", data={"email": "Daughter@Example.com ", "code": code})
+    assert response.status_code == 303
+    assert response.headers["set-cookie"].startswith(f"{web.COOKIE}=")
+    assert client.get("/").headers["location"] == "/agree"
+    # Used: neither the code nor the link works again.
+    assert new_client().post("/signin/code", data={"email": "daughter@example.com", "code": code}).status_code == 400
+    assert new_client().post(emailed_link(notifiers)).status_code == 404
+
+
+def test_a_code_works_only_for_its_address_and_until_too_many_wrong_tries(daughter, notifiers, migrated_db):
+    make_user(migrated_db, "son@example.com", "Son", [])
+    client = new_client()
+    client.post("/signin", data={"email": "daughter@example.com"})
+    code = emailed_code(notifiers).replace(" ", "")
+    assert client.post("/signin/code", data={"email": "son@example.com", "code": code}).status_code == 400
+    assert client.post("/signin/code", data={"email": "nobody@example.com", "code": code}).status_code == 400
+    wrong = "000000" if code != "000000" else "111111"
+    tries = get_settings().web.signin_code_attempts
+    for _ in range(tries):
+        refused = client.post("/signin/code", data={"email": "daughter@example.com", "code": wrong})
+        assert refused.status_code == 400 and "doesn't work" in refused.text
+    # Locked: even the right code no longer works, but the link still does.
+    assert client.post("/signin/code", data={"email": "daughter@example.com", "code": code}).status_code == 400
+    assert new_client().post(emailed_link(notifiers)).status_code == 303
+
+
+def test_an_invitation_can_be_used_with_its_code(migrated_db, notifiers):
+    household_id, person_id, _ = make_person(migrated_db, "Mum")
+    owner = make_user(migrated_db, "daughter@example.com", "Daughter", [(household_id, "owner")])
+    client = new_client()
+    csrf = sign_in(client, migrated_db, owner)
+    data = {"csrf": csrf, "email": "nurse@example.com", "name": "Nurse", "role": "viewer"}
+    assert client.post(f"/people/{person_id}/members/invite", data=data).status_code == 303
+    address, message = notifiers["email"].sent[-1]
+    assert address == "nurse@example.com" and "I have a code" in message.text
+    code = emailed_code(notifiers)
+    assert "/signin/code" in new_client().get("/signin").text
+    signed_in = new_client().post("/signin/code", data={"email": "nurse@example.com", "code": code})
+    assert signed_in.status_code == 303
 
 
 def test_an_expired_link_is_refused(daughter, migrated_db):

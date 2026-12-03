@@ -138,6 +138,7 @@ class WebSettings(_Section):
     signin_link_minutes: int = Field(ge=5, le=60)
     signin_emails_per_hour: int = Field(ge=1, le=20)
     signin_requests_per_hour_per_ip: int = Field(ge=5, le=500)
+    signin_code_attempts: int = Field(ge=3, le=10)
     overview_refresh_seconds: int = Field(ge=15, le=600)
     invite_link_hours: int = Field(ge=1, le=168)
 

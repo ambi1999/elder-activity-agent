@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.6 |
+| **Document version** | 1.7 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
 | **Date** | 2026-12-03 |
 | **Owner** | Ambi |
@@ -751,6 +751,12 @@ Priority: Must | Release: P5 | Stories: - | Verification: D | Status: Proposed
 
 Before real users, the service shall send email from a verified domain, so sign-in links, invitations and alerts reach any address.
 
+#### EA-FR-AUTH-010 Sign in with an emailed code
+
+Priority: Must | Release: W1 | Stories: - | Verification: T | Status: Implemented
+
+Each sign-in and invitation email shall carry a 6-digit code as well as the link, and the web app shall let a user sign in by typing their email address and the code (also from "I have a code" on the sign-in page). The code shall work once, only for its address, only while its link is valid, and not after `web.signin_code_attempts` (5) wrong codes for that address; using the code or the link shall use both. Only a hash of the code shall be stored, and wrong codes shall get the same answer whether or not the address has an account (ADR 0036).
+
 #### EA-FR-ACC-006 Audit log
 
 Priority: Must | Release: P5 | Stories: - | Verification: T | Status: Proposed
@@ -1311,3 +1317,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.4 | 2026-11-29 | Terms, privacy and notices (3.19, EA-FR-LEG-001 to 004): public terms and privacy pages, agreement recorded before using the app, "not an emergency service" on every page and email; the AI off by default (EA-NFR-PRIV-005); ADR 0033 |
 | 1.5 | 2026-11-30 | Leaving and deleting (EA-FR-ADM-008, EA-FR-ADM-009) and how long information is kept (EA-NFR-PRIV-006): a household that leaves is stopped and shown as "Delete due" after 90 days; the admin deletes households, keeping the history; ADR 0034 |
 | 1.6 | 2026-12-03 | Remote phone setup (ADR 0035): one-time setup codes and links (EA-FR-HH-003, 004, 005 and MAN-001 updated; new EA-FR-HH-007 claim, 008 new code, 009 setup links); `pairing.setup_code_hours` (24) |
+| 1.7 | 2026-12-03 | Sign-in codes (ADR 0036): new EA-FR-AUTH-010; `web.signin_code_attempts` (5) |

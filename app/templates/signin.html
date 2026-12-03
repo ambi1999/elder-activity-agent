@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 {% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
-<p>Enter your email address and we'll send you a link to sign in. No password needed.</p>
+<p>Enter your email address and we'll email you a code and a link to sign in. No password needed.</p>
 <form method="post" action="/signin" novalidate>
   <div class="field">
     <label for="email">Email</label>
@@ -9,7 +9,8 @@
       {% if error %}aria-invalid="true" aria-describedby="email-error"{% endif %}>
     {% if error %}<div class="error" id="email-error">{{ error }}</div>{% endif %}
   </div>
-  <button class="btn" type="submit">Email me a sign-in link</button>
+  <button class="btn" type="submit">Email me a sign-in code</button>
 </form>
+<p><a href="/signin/code">I have a code</a> (for example, from an invitation)</p>
 <p class="muted">Made by {{ brand.company.name }}. <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p>
 {% endblock %}

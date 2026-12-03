@@ -1,6 +1,16 @@
 {% extends "base.html" %}
 {% block content %}
 {# The same page whether or not the address has an account, so nobody can find out who uses the app. #}
-<p role="status">If <b>{{ email }}</b> has an account, we've sent it a sign-in link. It works once, for {{ minutes }} minutes.</p>
-<div class="card muted">Can't find it? Check your spam folder, or <a href="/signin">send another link</a>.</div>
+<p role="status">If <b>{{ email }}</b> has an account, we've emailed it a <b>6-digit code</b> and a sign-in link.
+  Either works once, for {{ minutes }} minutes.</p>
+<form method="post" action="/signin/code" novalidate>
+  <input type="hidden" name="email" value="{{ email }}">
+  <div class="field">
+    <label for="code">Code from the email</label>
+    <input id="code" name="code" class="mono big" autocomplete="one-time-code" inputmode="numeric" maxlength="9"
+      required autofocus>
+  </div>
+  <button class="btn" type="submit">Sign in</button>
+</form>
+<div class="card muted">Or tap the link in the email. Can't find it? Check your spam folder, or <a href="/signin">send another</a>.</div>
 {% endblock %}

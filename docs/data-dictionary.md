@@ -230,6 +230,8 @@ One-time sign-in links sent by email. Only a hash of each link's token is stored
 | `expires_at` | timestamp with time zone | yes | When the link stops working. |
 | `used_at` | timestamp with time zone | no | When the link was used. A link works once. |
 | `created_at` | timestamp with time zone | yes | When the link was made. |
+| `code_hash` | text | no | SHA-256 hash of the user's ID and the email's 6-digit code (never the code). Empty for links made without a code. |
+| `code_attempts` | integer | yes | Wrong codes typed while this link was valid; at web.signin_code_attempts its code stops working (the link still works). |
 
 ## step_readings
 

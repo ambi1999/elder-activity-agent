@@ -40,7 +40,7 @@ from fastapi.templating import Jinja2Templates
 from app import access, admin, alerts, auth, db, devices, legal, messages, overview, rate_limit, rules
 from app.alert_routes import get_notifiers
 from app.brand import get_brand, tokens_css
-from app.settings import get_settings
+from app.settings import Settings, get_settings
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -225,18 +225,72 @@ def signin_submit(request: Request, background: BackgroundTasks, email: str = Fo
     if rate_limit.signin_by_email.check(address, settings.web.signin_emails_per_hour, now) is None:
         with db.get_engine().begin() as conn:
             user = auth.find_user(conn, address)
-            link = auth.create_signin_link(conn, user, now, settings) if user else None
-        if link:
+            signin = auth.create_signin(conn, user, now, settings) if user else None
+        if signin:
             # Sent after the response, so known and unknown addresses take the same time to answer.
-            background.add_task(_send_signin_email, address, link)
-    sent = {"title": "Check your email", "email": address, "minutes": settings.web.signin_link_minutes}
+            background.add_task(_send_signin_email, address, signin)
+    sent = {"title": "Check your email", "email": address, "minutes": settings.web.signin_link_minutes, "error": ""}
     return render(request, "signin_sent.html", sent)
 
 
-def _send_signin_email(address: str, link: str) -> None:
-    message = messages.signin_link(get_brand().product.name, link, get_settings().web.signin_link_minutes)
+def _send_signin_email(address: str, signin: auth.SignIn) -> None:
+    minutes = get_settings().web.signin_link_minutes
+    message = messages.signin_link(get_brand().product.name, signin.link, minutes, signin.code)
     if not get_notifiers()["email"].send(address, message):
         log.warning("Sign-in email could not be sent")
+
+
+@router.get("/signin/code", response_class=HTMLResponse, include_in_schema=False)
+def signin_code_page(request: Request, email: str = "") -> Response:
+    """The form for typing an emailed code ("I have a code"), for example from an invitation (ADR 0036)."""
+    if session_for(request) is not None:
+        return go("/")
+    context = {"title": "Enter your code", "email": email.strip()[:254], "error": ""}
+    return render(request, "signin_code.html", context)
+
+
+@router.post("/signin/code", response_class=HTMLResponse, include_in_schema=False)
+def signin_code_use(request: Request, email: str = Form(""), code: str = Form("")) -> Response:
+    """Sign in with an emailed 6-digit code (ADR 0036). Wrong codes get the same answer whoever the address is."""
+    if not same_site(request):
+        return refused(request, None)
+    settings, now = get_settings(), utc_now()
+    if rate_limit.signin_codes_by_ip.check(client_ip(request), settings.web.signin_requests_per_hour_per_ip, now):
+        body = {"title": "Too many tries", "text": "Too many codes tried from this network. Try again later."}
+        return render(request, "message.html", body, status=429)
+    typed = auth.normalize_code(code)
+    try:
+        address = auth.normalize_email(email)
+    except ValueError:
+        address = ""
+    session_id = None
+    if typed and address:
+        with db.get_engine().begin() as conn:
+            user = auth.use_signin_code(conn, address, typed, now, settings)
+            session_id = auth.create_session(conn, user.id, now, settings) if user else None
+    if session_id is None:
+        error = (
+            "That code doesn't work. Check the email address and the 6 digits, "
+            "or send a new code: each code works once, for a short time."
+        )
+        context = {"title": "Enter your code", "email": email.strip()[:254], "error": error}
+        return render(request, "signin_code.html", context, status=400)
+    return _signed_in(session_id, settings)
+
+
+def _signed_in(session_id: str, settings: Settings) -> Response:
+    """Go to the home page with the new session's cookie."""
+    response = go("/")
+    response.set_cookie(
+        COOKIE,
+        session_id,
+        max_age=int(settings.web.session_length.total_seconds()),
+        path="/",
+        secure=True,
+        httponly=True,  # scripts can't read it
+        samesite="lax",  # not sent with forms posted from other sites
+    )
+    return response
 
 
 @router.get("/signin/link/{token}", response_class=HTMLResponse, include_in_schema=False)
@@ -260,17 +314,7 @@ def signin_link_use(request: Request, token: str) -> Response:
         session_id = auth.create_session(conn, user.id, now, settings) if user else None
     if session_id is None:
         return render(request, "signin_invalid.html", {"title": "Link not valid"}, status=404)
-    response = go("/")
-    response.set_cookie(
-        COOKIE,
-        session_id,
-        max_age=int(settings.web.session_length.total_seconds()),
-        path="/",
-        secure=True,
-        httponly=True,  # scripts can't read it
-        samesite="lax",  # not sent with forms posted from other sites
-    )
-    return response
+    return _signed_in(session_id, settings)
 
 
 @router.post("/signout", include_in_schema=False)

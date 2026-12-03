@@ -20,6 +20,7 @@ def test_default_settings_are_valid():
     assert settings.pairing.install_url == "" and settings.pairing.android_cert_sha256 == ""
     assert settings.pairing.android_package == "au.com.techdatainnovate.elderactivity.sensor"
     assert settings.pairing.android_app_name == "Elder Activity Sensor"
+    assert settings.web.signin_code_attempts == 5
     assert settings.server.readings_endpoint.endswith("/v1/readings")
     assert "location" not in settings.ingest.accepted_sensors
     assert settings.web.signin_link_expiry == timedelta(minutes=15)
@@ -49,6 +50,7 @@ def test_sensor_list_can_come_from_the_environment():
         ({"PAIRING__PENDING_TOKEN_EXPIRY_MINUTES": "2"}, "pairing.pending_token_expiry_minutes"),
         ({"PAIRING__PENDING_TOKEN_EXPIRY_MINUTES": "1441"}, "pairing.pending_token_expiry_minutes"),
         ({"PAIRING__DEVICE_PROFILE": "everything"}, "pairing.device_profile"),
+        ({"WEB__SIGNIN_CODE_ATTEMPTS": "1"}, "web.signin_code_attempts"),
         ({"PAIRING__SETUP_CODE_HOURS": "0"}, "pairing.setup_code_hours"),
         ({"PAIRING__SETUP_CODE_HOURS": "169"}, "pairing.setup_code_hours"),
         ({"PAIRING__SETUP_CLAIMS_PER_HOUR_PER_IP": "1"}, "pairing.setup_claims_per_hour_per_ip"),
