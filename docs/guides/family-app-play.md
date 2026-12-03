@@ -47,7 +47,7 @@ Then delete `family-upload.b64`. Never paste the passwords or the file into chat
 
 ## 4. Create the app in Play Console (once)
 
-1. **Create app**: name **Elder Activity**, default language English (Australia), app, free, accept the declarations.
+1. **Create app**: name **Elder Activity**, package name `au.com.techdatainnovate.elderactivity` (it must match `applicationId` in `android/app/build.gradle.kts` and can never be changed), default language English (Australia), app, free, accept the declarations.
 2. **Test and release → App integrity**: Play App Signing (the default).
 3. **App content** (read each question in the current form; Google changes the wording):
 
