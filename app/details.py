@@ -7,7 +7,9 @@ and motion; never location), so nothing here is new to the family, only more
 detailed. Every phone the person has had counts, as on the Today page.
 """
 
+import math
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -186,3 +188,95 @@ def last_hour(conn: Connection, person: VisiblePerson, now: datetime) -> list[Ro
     """The person's readings for the last hour, by minute, newest first."""
     rows = _rows(conn, person, now - timedelta(minutes=LAST_MINUTES), now, "minute")
     return [r for r in reversed(rows) if r.has_data]
+
+
+# ---------------------------------------------------------------------------
+# Charts: each sensor through the day, to see the pattern at a glance
+# ---------------------------------------------------------------------------
+
+HOURS = 24
+LIGHT_TOP = 1000.0  # lux at the top of the light chart (bright indoor light); brighter is drawn as full
+MOVEMENT_TOP = 2.0  # m/s² at the top of the movement chart (walking); more is drawn as full
+
+
+@dataclass(frozen=True)
+class Chart:
+    """One sensor through a day, by local hour: bar heights from 0 to 1, and the same as words for the table.
+
+    Attributes:
+        title: What it shows, e.g. "Steps".
+        note: How to read it, in one short line.
+        heights: 24 bar heights, 0 to 1 (0 where nothing was sent).
+        values: 24 values in words for the table version ("" where nothing was sent).
+    """
+
+    title: str
+    note: str
+    heights: list[float]
+    values: list[str]
+
+
+def _scaled(values: list[float | None], top: float | None = None) -> list[float]:
+    """Heights from 0 to 1: each value over ``top``, or over the largest value if no ``top``."""
+    biggest = top or max((v for v in values if v), default=0.0)
+    return [min(1.0, (v or 0.0) / biggest) if biggest else 0.0 for v in values]
+
+
+def _light_height(lux: float | None) -> float:
+    """Light on a log scale, as eyes see it: 1 lux is low, 10 a dim room, 1000 bright indoor light."""
+    if not lux or lux <= 0:
+        return 0.0
+    return min(1.0, math.log10(lux + 1) / math.log10(LIGHT_TOP + 1))
+
+
+def day_charts(rows: list[Row]) -> list[Chart]:
+    """One chart per sensor for a day, from its rows by hour (``by_hour``)."""
+    hour: dict[int, Row] = {r.start.hour: r for r in rows}
+    each = [hour.get(h) for h in range(HOURS)]
+
+    def words(make: Callable[[Row], str]) -> list[str]:
+        return [make(r) if r is not None and r.has_data else "" for r in each]
+
+    moving = [sum(n for kind, n in r.sensed.items() if kind in rules.ACTIVE_TYPES) if r else 0 for r in each]
+    return [
+        Chart(
+            "Steps",
+            "From the phone's step counter, while it's carried.",
+            _scaled([r.steps if r else 0 for r in each]),
+            words(lambda r: f"{r.steps:,}"),
+        ),
+        Chart(
+            "Screen turned on",
+            "Times the screen was turned on, such as to check the time.",
+            _scaled([r.screen_on if r else 0 for r in each]),
+            words(lambda r: str(r.screen_on)),
+        ),
+        Chart(
+            "Moving about",
+            "Times the phone sensed walking, running or cycling.",
+            _scaled([float(n) for n in moving]),
+            [str(n) if each[h] is not None else "" for h, n in enumerate(moving)],
+        ),
+        Chart(
+            "Light",
+            "Room light at the phone: low bars are dark, high bars bright.",
+            [_light_height(r.light if r else None) for r in each],
+            words(lambda r: f"{r.light_words} ({round(r.light)} lux)" if r.light is not None else ""),
+        ),
+        Chart(
+            "Movement",
+            "How much the phone itself moved.",
+            _scaled([r.motion if r else None for r in each], MOVEMENT_TOP),
+            words(lambda r: r.motion_words),
+        ),
+        Chart(
+            "Battery",
+            "The phone's charge at the end of each hour.",
+            [r.battery if r and r.battery is not None else 0.0 for r in each],
+            words(
+                lambda r: (
+                    f"{round(r.battery * 100)}%" + (" charging" if r.charging else "") if r.battery is not None else ""
+                )
+            ),
+        ),
+    ]

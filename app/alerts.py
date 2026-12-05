@@ -138,12 +138,12 @@ def set_timing(conn: Connection, person_id: uuid.UUID, timing: rules.AlertTiming
 
 
 def people_to_check(conn: Connection) -> list[Person]:
-    """Everyone with at least one active phone, in a household that isn't stopped (ADR 0032)."""
+    """Everyone with at least one active phone, in a household that isn't stopped (ADR 0032) or a demo (ADR 0039)."""
     rows = conn.execute(
         text("""
             SELECT DISTINCT p.id, p.household_id, p.display_name, p.timezone
             FROM people p JOIN devices d ON d.person_id = p.id JOIN households h ON h.id = p.household_id
-            WHERE d.status = 'active' AND h.status = 'active'
+            WHERE d.status = 'active' AND h.status = 'active' AND NOT h.demo
             ORDER BY p.id
         """)
     ).all()

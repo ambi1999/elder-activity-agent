@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_bars.html" import bars %}
+{% block content %}
+{# ADR 0039: the last 7 days side by side, to see the pattern. Times are in the person's time zone. #}
+<p>{{ person.display_name }}'s last 7 days, oldest on the left. Tap a day below for its details.</p>
+<div class="chartgrid">
+{% for title, heights, values in charts %}{{ bars(title, "", heights, labels, table_days | zip(values), "Day") }}{% endfor %}
+</div>
+
+<h2>Day by day</h2>
+<div class="tablewrap">
+<table><caption class="sr-only">{{ person.display_name }}'s last 7 days</caption>
+  <thead><tr><th scope="col">Day</th><th scope="col">Steps</th><th scope="col">Active hours</th>
+    <th scope="col">Got up</th><th scope="col">Went to bed</th><th scope="col">Woke in the night</th></tr></thead>
+  <tbody>{% for d in days %}<tr>
+    <th scope="row"><a href="/people/{{ person.id }}/readings?day={{ d.day.isoformat() }}">{{ d.label }}</a></th>
+    <td>{{ "{:,}".format(d.steps) }}</td>
+    <td>{{ d.active_hours }}</td>
+    <td>{{ clock(d.up, person.timezone) if d.up else "–" }}</td>
+    <td>{{ clock(d.bed, person.timezone) if d.bed else "–" }}</td>
+    <td>{{ "–" if d.wakes is none else d.wakes }}</td>
+  </tr>{% endfor %}</tbody>
+</table>
+</div>
+
+<h2>How these are worked out</h2>
+<div class="card">
+  <ul>
+    <li><b>Got up</b>: the start of the first spell of activity from 4 am that lasts 20 minutes or more.</li>
+    <li><b>Went to bed</b>: the end of the first spell of activity after 7 pm that is followed by 90 quiet minutes.</li>
+    <li><b>Woke in the night</b>: the separate times the phone showed activity in between (the night before that day).</li>
+    <li>Activity is the same as for alerts: steps, the screen turning on or off, or walking. A dash means it can't be told, for example the phone was off or isn't back in use yet today.</li>
+  </ul>
+  <p class="muted small">A later version will learn {{ person.display_name }}'s usual pattern from these, and can tell you when a night or a day is unusual. Times are in {{ person.timezone }}.</p>
+</div>
+{% endblock %}

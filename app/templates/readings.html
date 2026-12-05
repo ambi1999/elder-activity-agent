@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_bars.html" import bars %}
 {% block content %}
 {# ADR 0038: every sensor the phone sends, in plain words. "Active" uses exactly the alert rules' test. #}
 <p>Everything {{ person.display_name }}'s phone sent for <b>{{ label | lower if label in ("Today", "Yesterday") else label }}</b>,
@@ -6,6 +7,14 @@
 <nav class="chips" aria-label="Day">
   {% for d, name in days %}<a class="chip{{ ' on' if d == day }}" href="/people/{{ person.id }}/readings?day={{ d.isoformat() }}"{% if d == day %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
 </nav>
+
+{% if hours %}
+<h2>Through the day</h2>
+{% set hour_names = [] %}{% for h in range(24) %}{% set _ = hour_names.append(("12" if h % 12 == 0 else (h % 12) | string) ~ (" am" if h < 12 else " pm")) %}{% endfor %}
+<div class="chartgrid">
+{% for c in charts %}{{ bars(c.title, c.note, c.heights, ["12 am", "6 am", "12 pm", "6 pm", "12 am"], hour_names | zip(c.values), "Hour") }}{% endfor %}
+</div>
+{% endif %}
 
 {% macro table(rows, caption, fmt) %}
 <div class="tablewrap">

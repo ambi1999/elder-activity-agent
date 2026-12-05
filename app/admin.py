@@ -76,6 +76,7 @@ class HouseholdRow:
     owners: list[str]  # owners' email addresses
     last_data_at: datetime | None
     left_on: date | None = None
+    demo: bool = False  # sample data for showing the web app; never alerted (ADR 0039)
 
     @property
     def stopped(self) -> bool:
@@ -120,7 +121,7 @@ def list_households(conn: Connection, search: str = "") -> list[HouseholdRow]:
             SELECT h.id, h.name, h.status, h.paid_until,
                    coalesce(array_agg(DISTINCT p.display_name) FILTER (WHERE p.id IS NOT NULL), '{}'),
                    coalesce(array_agg(DISTINCT u.email) FILTER (WHERE m.role = 'owner'), '{}'),
-                   max(d.last_seen_at), h.left_on
+                   max(d.last_seen_at), h.left_on, h.demo
             FROM households h
             LEFT JOIN people p ON p.household_id = h.id
             LEFT JOIN devices d ON d.person_id = p.id AND d.status = 'active'
@@ -136,7 +137,7 @@ def list_households(conn: Connection, search: str = "") -> list[HouseholdRow]:
         """),
         {"search": _like(search), "everything": not search.strip()},
     ).all()
-    return [HouseholdRow(r[0], r[1], r[2], r[3], sorted(r[4]), sorted(r[5]), r[6], r[7]) for r in rows]
+    return [HouseholdRow(r[0], r[1], r[2], r[3], sorted(r[4]), sorted(r[5]), r[6], r[7], r[8]) for r in rows]
 
 
 def find_household(conn: Connection, household_id: uuid.UUID) -> HouseholdRow | None:

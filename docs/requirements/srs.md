@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.10 |
+| **Document version** | 1.11 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
 | **Date** | 2026-12-03 |
 | **Owner** | Ambi |
@@ -629,6 +629,25 @@ Priority: Should | Release: B | Stories: - | Verification: T | Status: Implement
 
 A person whose phone is connected but has shown no activity yet shall be described as "Phone connected · no activity seen yet", not by a time span the data doesn't cover (ADR 0038).
 
+
+#### EA-FR-VIEW-013 Charts of every sensor
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+Detailed readings shall show, for the chosen day, a small chart per sensor by local hour (steps, screen turned on, moving about, light on a log scale, movement and battery), each with a table version (ADR 0039).
+
+#### EA-FR-VIEW-014 This week
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+The web app shall show the last 7 days side by side: steps, active hours and times woken in the night as charts, and per day the steps, active hours, when they got up, when they went to bed and how many times they woke in the night, each worked out from the alert rules' activity test as the page explains; a dash where it can't be told (ADR 0039).
+
+#### EA-FR-VIEW-015 Today's steps on the overview
+
+Priority: Could | Release: B | Stories: - | Verification: T | Status: Implemented
+
+Each person's card on the overview shall show a small chart of today's steps by hour, with its total as text for screen readers (ADR 0039).
+
 ### 3.11 Managing a household (MAN)
 
 #### EA-FR-MAN-001 Add a phone from the web app
@@ -704,6 +723,13 @@ The web app shall be available on Google Play as the family app "Elder Activity"
 Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
 
 The sign-in page, and so the family app, shall tell a visitor setting up the phone of the person being looked after that they don't need to sign in, and link to the phone app (`pairing.install_url`, or else the phone app's Google Play page); a setup link opened in a browser shall link there too (ADR 0037).
+
+
+#### EA-FR-BRD-006 A front page for visitors
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+A visitor who isn't signed in shall see what the service is, how it works, how it protects privacy, that it isn't an emergency service, and how to join the pilot (`admin.support_email`, or the company's website), with Sign in and a link to the phone app; no prices or payment steps (ADR 0039).
 
 ### 3.13 Configuration and operations (OPS)
 
@@ -1048,6 +1074,13 @@ Priority: Should | Release: B | Stories: - | Verification: T | Status: Implement
 
 The admin shall be able to make, with a note, a sign-in for one of a household's members that works once, for `admin.review_signin_days` (30) days, shown once as a 6-digit code and a link, so Google Play's reviewers can sign in to the family app without receiving email. The history shall record that it was made, for whom and until when, never the code (ADR 0037).
 
+
+#### EA-FR-ADM-011 A demo family
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+The admin shall be able to create, or refresh, a demo household of which they are the owner, with two people and phones and 7 days of sample readings up to now, so the web app can be shown without a real phone. The alert check shall skip demo households (`households.demo`), and the admin list shall label them "Demo" (ADR 0039).
+
 ### 3.19 Terms, privacy and notices (LEG)
 
 Before the paid pilot, every user agrees to plain-English terms and a privacy policy, and every page and email says the service isn't an emergency service (ADR 0033). The words are a draft that a lawyer reviews before real customers.
@@ -1363,3 +1396,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.8 | 2026-12-03 | Family app on Google Play (ADR 0037): new EA-FR-BRD-004 and EA-FR-ADM-010 (a sign-in for app review); `family_app` settings and `admin.review_signin_days` (30) |
 | 1.9 | 2026-12-04 | One way in for both apps (EA-FR-BRD-005): the sign-in page points the older person's phone to the phone app; `pairing.install_url` defaults to its Google Play page |
 | 1.10 | 2026-12-05 | Transparency (ADR 0038): how it decides with "Why?" links (EA-FR-VIEW-010), Detailed readings (EA-FR-VIEW-011), plain status words (EA-FR-VIEW-012), one phone per person with Replace phone (EA-FR-HH-010) |
+| 1.11 | 2026-12-05 | Charts, This week and a demo family (ADR 0039): new EA-FR-VIEW-013 to 015, EA-FR-BRD-006 front page, EA-FR-ADM-011 demo family; why light and movement are kept (How it decides, privacy policy, terms version 2026-12-05) |
