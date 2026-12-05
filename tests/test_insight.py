@@ -200,6 +200,6 @@ def test_a_connected_phone_without_activity_is_described_plainly(migrated_db):
     client, _ = client_for(migrated_db, owner)
     assert "Phone connected · no activity seen yet" in client.get("/people/list").text
     page = client.get(f"/people/{quiet}").text
-    assert "phone is connected, but hasn&#39;t shown any activity yet" in page
+    assert "phone is connected, but hasn't shown any activity yet" in page
     assert "No activity in the last 2 days" not in page
-    assert "you&#39;re an owner" in client.get("/settings").text
+    assert "you're an owner" in client.get("/settings").text
