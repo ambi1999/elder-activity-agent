@@ -29,9 +29,7 @@ When testing on your own, you can play both parts: use your phone as "Mum's phon
 2. Tap **Accept invite**, then **Download it on Google Play**, and **Install**.
    - The Play page may show a long technical name ending in "(unreviewed)". That's normal for a test.
    - "Item not found"? Your Play Store is signed in to a different Google account. Switch account in Play (tap your picture), or tell us the right email.
-3. Open **Elder Activity Sensor**. It says "Not connected yet". That's expected.
-
-<img src="img/1-app-not-connected.png" alt="The app before it is connected" width="260">
+3. Open **Elder Activity Sensor**. Its **Home** tab says "Not connected yet". That's expected. The app has three tabs at the bottom: **Home**, **Family** and **Settings**.
 
 
 ## Step 2 – Sign in to the website (family member)
@@ -49,7 +47,7 @@ Signed out later? Open the website, enter your email, and type the code from the
 
 On the **website**:
 
-1. Open Mum → **Phones** → **Add a phone**, give it a name (for example "Mum's phone").
+1. Open Mum → **Phone** → **Add a phone**, give it a name (for example "Mum's phone"). (A person has one phone. For a new phone later, use **Replace phone**: the old one keeps sending until the new one connects.)
 2. The page shows a **setup code** (like `K7PQ-4XM9`), a link and a QR code.
 3. Tap **Share** (or **Copy message**) and send the message to Mum's phone by SMS, WhatsApp or email.
 
@@ -59,33 +57,30 @@ On the **website**:
 On **Mum's phone**, either:
 
 - tap the **link** in the message (if it opens a web page, follow its steps), **or**
-- open Elder Activity Sensor → **Settings → Connection → Enter setup code**, type the code, tap **Use setup code**.
-
-<img src="img/4-app-enter-setup-code.png" alt="Entering the setup code in the app" width="260">
+- open Elder Activity Sensor → **Family** tab, type the code under **Enter setup code**, tap **Use setup code**.
 
 
-Then read what will be shared and tap **Agree and connect**. Within a minute or two, the website says **Connected**, and you get an email.
+Then read what will be shared (steps, light, battery, screen, activity and motion; never location) and tap **Agree and connect**. The app goes to **Home**. Within a minute or two, the website says **Connected**, and you get an email.
 
 <img src="img/5-app-agree.png" alt="Agreeing to share" width="260">
 
 
-(Together in the same room? On the phone choose **Scan setup code** and scan the QR code on the website instead.)
+(Together in the same room? On the **Family** tab choose **Scan setup code** and scan the QR code on the website instead.)
 
 ## Step 4 – Start recording
 
-On Mum's phone, in Elder Activity Sensor:
+Do this for Mum, so she never has to: on her phone, in Elder Activity Sensor, on **Home**:
 
 1. Tap **Start recording**.
-2. **Allow** the permissions it asks for (physical activity and notifications; location is optional).
-3. If the home screen says the phone's **battery optimisation** may stop recording, tap **Open settings** and choose **Unrestricted** (or **Don't optimise**). This matters: without it some phones stop the app overnight.
-4. A small notification shows it is recording. Use the phone as normal.
-
-<img src="img/6-app-recording.png" alt="Recording, with the battery notice" width="260">
+2. **Allow** the permissions it asks for (physical activity and notifications).
+3. If Home shows **Keep recording overnight**, tap **Allow**, then **Allow** again on Android's question ("Let the app always run in the background?"). This matters: without it many phones pause the app at night. If no question appears, follow the short steps on the card.
+4. Home now says **✓ Recording**, and a small notification shows it is recording. Use the phone as normal.
+5. Tap **Send now** to send straight away: the result shows under the button.
 
 
 ## Step 5 – Check the website
 
-After 15 to 30 minutes, open Mum's page on the website. You should see today's activity (steps, movement), when the phone last sent data, and the battery level.
+After 15 to 30 minutes (or straight after **Send now**), open Mum's page on the website. You should see today's activity, when the phone last sent data, and the battery level. Tap **Why?** to see how it decides, and **Detailed readings** for every sensor, hour by hour.
 
 <img src="img/7-website-mums-day.png" alt="Mum's day on the website" width="260">
 
@@ -99,7 +94,8 @@ Please try what you can, and note anything confusing or wrong:
 - [ ] **Restart the phone**: recording should start again by itself within a couple of minutes of unlocking (no location after a restart, which is expected).
 - [ ] Leave the phone untouched for a few hours: does the website and any alert make sense?
 - [ ] On the website: **Settings** (who gets alerts, quiet hours), and inviting another family member.
-- [ ] On the phone: **About** shows the privacy policy; **Settings → Connection** shows what is shared.
+- [ ] On the phone: **Settings** shows **Phone checks** (permissions, battery); **About and privacy** shows the privacy policy; **Family** shows what is shared.
+- [ ] On the website: **Why?** and **Detailed readings** make sense to you.
 
 ## Sending feedback
 
@@ -111,8 +107,8 @@ Email us at **techdatainnovate@gmail.com** with:
 
 ## Stopping the test
 
-- **Pause:** in the app, tap **Stop**.
-- **Disconnect:** in the app, **Settings → Connection → Remove connection**, or on the website, **Phones → Remove**.
+- **Pause:** in the app, on **Home**, tap **Stop recording** (it asks first).
+- **Disconnect:** in the app, **Family → More options → Remove connection**, or on the website, **Phone → Remove**.
 - **Leave the test:** uninstall the app, and ask us to delete your test household and its information.
 
 Thank you!
