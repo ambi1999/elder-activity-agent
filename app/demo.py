@@ -159,7 +159,8 @@ def sample(device_id: uuid.UUID, name: str, now: datetime) -> Readings:
     zone = ZoneInfo(TIMEZONE)
     today = now.astimezone(zone).date()
     readings = Readings()
-    for days_ago in range(DAYS - 1, -1, -1):
+    # One day more than shown, so the oldest day's night (from the evening before) is complete.
+    for days_ago in range(DAYS, -1, -1):
         day = today - timedelta(days=days_ago)
         _sample_day(readings, device_id, plan(day, name, days_ago, zone), now)
     return readings

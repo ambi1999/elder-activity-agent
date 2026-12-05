@@ -104,8 +104,9 @@ def test_the_demo_week_shows_mums_restless_night(migrated_db, boss):
         dad = week.week(conn, people["Dad"], NOW)
     assert mum[0].label == "Today" and len(mum) == overview.DAYS_SHOWN
     assert mum[0].wakes == 5  # usually once; five times last night
+    # The oldest day is left out: the evening before it is older than the data kept, so its night can be misread.
     assert all(d.wakes is None or d.wakes <= 2 for d in mum[1:-1])
-    assert all(d.wakes is None or d.wakes <= 1 for d in dad)
+    assert all(d.wakes is None or d.wakes <= 1 for d in dad[:-1])
     assert mum[0].up is not None and mum[1].bed is not None and mum[0].steps > 0
 
 
