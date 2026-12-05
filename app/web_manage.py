@@ -187,7 +187,7 @@ def phones_page(request: Request, person_id: str, done: str = "") -> Response:
     session, person = found
     with db.get_engine().connect() as conn:
         phones = access.phones_for(conn, person.id)
-    context = _base(person, "Phones", phones=phones, now=utc_now(), notice=DONE.get(done, ""))
+    context = _base(person, "Phone", phones=phones, now=utc_now(), notice=DONE.get(done, ""))
     return render(request, "phones.html", context, session)
 
 
@@ -203,14 +203,27 @@ def phone_add_page(request: Request, person_id: str) -> Response:
     if not person.is_owner:
         return _owners_only(request, session, person)
     default = f"{person.display_name}'s phone"[: households.MAX_DEVICE_NAME]
-    context = _base(person, "Add a phone", name=default, error="")
+    return _phone_add_form(request, session, person, default, "")
+
+
+def _phone_add_form(
+    request: Request, session: auth.Session, person: VisiblePerson, name: str, error: str, status: int = 200
+) -> Response:
+    """The form to name a new phone; with a phone already there, it replaces it (one phone per person, ADR 0038)."""
+    with db.get_engine().connect() as conn:
+        current = access.phones_for(conn, person.id)
+    title = "Replace the phone" if current else "Add a phone"
+    context = _base(person, title, name=name, error=error, current=current)
     context["up"] = f"/people/{person.id}/phones"
-    return render(request, "phone_add.html", context, session)
+    return render(request, "phone_add.html", context, session, status=status)
 
 
 @router.post("/people/{person_id}/phones/add", response_class=HTMLResponse, include_in_schema=False)
 def phone_add(request: Request, person_id: str, csrf: str = Form(""), name: str = Form("")) -> Response:
     """Add a waiting phone and show its one-time setup code, link and QR code (ADR 0035).
+
+    One phone per person (ADR 0038): a phone still waiting to connect is replaced at
+    once; a connected phone keeps sending until the new one connects, then is removed.
 
     The code is a secret until used: it is shown only in this response (only its
     hash is stored, and pages are never cached). It works once, for
@@ -228,9 +241,7 @@ def phone_add(request: Request, person_id: str, csrf: str = Form(""), name: str 
             who = households.Person(person.id, person.household_id, person.display_name, person.timezone)
             phone = households.add_phone(conn, who, name.strip(), now, settings, added_by=session.user.id)
     except ValueError as err:
-        context = _base(person, "Add a phone", name=name, error=str(err))
-        context["up"] = f"/people/{person.id}/phones"
-        return render(request, "phone_add.html", context, session, status=400)
+        return _phone_add_form(request, session, person, name, str(err), status=400)
     return _setup_page(request, session, person, phone.device.id, phone.device.name, phone.setup_code, phone.expires_at)
 
 

@@ -11,6 +11,7 @@ Routes:
     Alert routes (check job, Telegram webhook, email links): see app/alert_routes.py
     The family and care web app (sign-in, people, alerts): see app/web.py
     Managing a person (past days, phones, alert times, contacts, members): see app/web_manage.py
+    How it decides, and detailed readings: see app/web_insight.py
     Admin pages for the paid pilot (households, paid-until dates, stopping): see app/web_admin.py
     GET  /static/...      the web app's stylesheet, script and icons
 """
@@ -44,6 +45,7 @@ from app import (
     storage,
     web,
     web_admin,
+    web_insight,
     web_manage,
 )
 from app.brand import STATIC, contrast_problems, get_brand
@@ -77,6 +79,7 @@ app.add_exception_handler(MustAgree, ask_to_agree)
 app.include_router(alert_routes.router)
 # web_manage first: its /people/add must match before web's /people/{person_id}.
 app.include_router(web_manage.router)
+app.include_router(web_insight.router)
 app.include_router(web_admin.router)
 app.include_router(web.router)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -169,12 +172,12 @@ async def readings_v1(
     # Database work is blocking, so it runs in a worker thread, not the event loop.
     result, connected = await run_in_threadpool(_receive_v1, body, _bearer_token(authorization), settings)
     if connected is not None:
-        background.add_task(_tell_phone_connected, connected)
+        background.add_task(_tell_phone_connected, *connected)
     return result
 
 
-def _tell_phone_connected(device_id: Any) -> None:
-    """Email whoever added the phone that it has connected (after the response; failures are only logged)."""
+def _tell_phone_connected(device_id: Any, replaced: list[str]) -> None:
+    """Email whoever added the phone that it has connected, and which phones it replaced (failures are only logged)."""
     try:
         with db.get_engine().connect() as conn:
             notice = households.connected_notice(conn, device_id)
@@ -182,7 +185,8 @@ def _tell_phone_connected(device_id: Any) -> None:
             return
         address, person, person_id, phone = notice
         link = f"{settings.server.public_url}/people/{person_id}"
-        web.get_notifiers()["email"].send(address, messages.phone_connected(brand.product.name, phone, person, link))
+        message = messages.phone_connected(brand.product.name, phone, person, link, replaced)
+        web.get_notifiers()["email"].send(address, message)
     except Exception:  # noqa: BLE001 - the upload already succeeded; an email problem must not surface
         log.exception("Phone-connected email failed")
 
@@ -191,7 +195,8 @@ def _receive_v1(body: bytes, token: str, settings: Settings) -> tuple[dict[str, 
     """Authenticate, limit, validate and store a protocol v1 batch (blocking).
 
     Returns:
-        The response body, and the device's ID if this batch connected a pending phone (else None).
+        The response body, and, if this batch connected a pending phone, its ID and the names of
+        the person's phones it replaced (one phone per person, ADR 0038); else None.
     """
     now = datetime.now(UTC)
     try:
@@ -237,8 +242,17 @@ def _receive_v1(body: bytes, token: str, settings: Settings) -> tuple[dict[str, 
         result.ignored,
         result.dropped,
     )
-    connected = device.id if device.status == "pending" and result.status == "ok" else None
-    return asdict(result), connected
+    if device.status != "pending" or result.status != "ok":
+        return asdict(result), None
+    try:
+        with engine.begin() as conn:
+            replaced = households.retire_replaced_phones(conn, device.id)
+    except SQLAlchemyError:
+        # The batch is saved and the new phone is connected; only removing the old one failed.
+        # It isn't retried (the phone is no longer pending), so the family removes it by hand.
+        log.exception("Removing the replaced phone failed")
+        replaced = []
+    return asdict(result), (device.id, replaced)
 
 
 class SetupClaim(BaseModel):

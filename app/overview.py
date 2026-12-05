@@ -129,7 +129,7 @@ def person_status(
         level, detail = "none", "No phone connected yet"
     else:
         last = snap.state.last_activity_at
-        level, detail = "green", f"Active {ago(last, now)}" if last else "No activity in the last 2 days"
+        level, detail = "green", f"Active {ago(last, now)}" if last else "Phone connected · no activity seen yet"
     return Status(
         person=person,
         level=level,
