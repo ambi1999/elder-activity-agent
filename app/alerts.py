@@ -87,6 +87,11 @@ def get_timing(conn: Connection, person_id: uuid.UUID, settings: Settings) -> ru
     ).first()
     if row is not None:
         return rules.AlertTiming(*row)
+    return default_timing(settings)
+
+
+def default_timing(settings: Settings) -> rules.AlertTiming:
+    """The alert settings a new person gets, from config/settings.toml."""
     defaults = settings.alerts
     return rules.AlertTiming(
         defaults.default_waking_from,

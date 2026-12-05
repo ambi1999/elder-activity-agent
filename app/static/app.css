@@ -176,3 +176,11 @@ legend { font-weight: 600; margin-bottom: 4px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; font-size: .85rem; margin-bottom: 8px; }
 .mono.big { font-size: 1.6rem; letter-spacing: .08em; font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Detailed readings and how it decides (ADR 0038) */
+a.chip { color: var(--accent); border-color: var(--line); background: var(--card); text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+a.chip.on { color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
+.tablewrap { overflow-x: auto; margin-top: 8px; }
+.tablewrap table { min-width: 40rem; }
+.tablewrap th[scope="row"] { white-space: nowrap; font-weight: 600; }
+.banner .why { font-weight: 600; color: inherit; }

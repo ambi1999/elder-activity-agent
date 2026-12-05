@@ -8,7 +8,7 @@
 <h2>{{ "People you look after" if people | length != 1 else "The person you look after" }}</h2>
 {% if people %}
 <ul class="list">
-  {% for p in people %}<li><a class="item" href="/people/{{ p.id }}"><span class="grow"><b>{{ p.display_name }}</b><small>{{ p.household_name }} · {{ "owner" if p.is_owner else "viewer" }}</small></span>{{ icon.chev() }}</a></li>{% endfor %}
+  {% for p in people %}<li><a class="item" href="/people/{{ p.id }}"><span class="grow"><b>{{ p.display_name }}</b><small>Household: {{ p.household_name }} · you're {{ "an owner" if p.is_owner else "a viewer" }}</small></span>{{ icon.chev() }}</a></li>{% endfor %}
 </ul>
 {% else %}<div class="card empty">Nobody yet.</div>{% endif %}
 <a class="btn secondary" href="/people/add">Add a person</a>

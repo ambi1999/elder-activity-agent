@@ -5,6 +5,7 @@ explanation, labelled as written by the agent when it was. Phone problems are
 worded as phone problems. No location, no medical claims, no raw data.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -202,13 +203,20 @@ def household_deleted(product: str, people: str) -> Message:
     )
 
 
-def phone_connected(product: str, phone: str, person: str, link: str) -> Message:
-    """The email to whoever added a phone, when it sends its first data (ADR 0035)."""
+def phone_connected(product: str, phone: str, person: str, link: str, replaced: Sequence[str] = ()) -> Message:
+    """The email to whoever added a phone, when it sends its first data (ADR 0035).
+
+    ``replaced`` names the phones it took over from (one phone per person, ADR 0038).
+    """
+    old = ""
+    if replaced:
+        names = " and ".join(replaced)
+        old = f" It replaces {names}, which has been removed: only {phone} sends from now on."
     return Message(
         subject=f"{product}: {phone} is connected",
         text=(
-            f"{phone} has connected and sent its first data. {person}'s day will show their activity "
-            f"from now on:\n{link}\n\nIf you didn't set up this phone, remove it on the Phones page."
+            f"{phone} has connected and sent its first data.{old} {person}'s day will show their activity "
+            f"from now on:\n{link}\n\nIf you didn't set up this phone, remove it on the Phone page."
         ),
     )
 

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+{# ADR 0038: every sensor the phone sends, in plain words. "Active" uses exactly the alert rules' test. #}
+<p>Everything {{ person.display_name }}'s phone sent for <b>{{ label | lower if label in ("Today", "Yesterday") else label }}</b>,
+  hour by hour. <a href="/people/{{ person.id }}/how-it-works">What counts as activity?</a></p>
+<nav class="chips" aria-label="Day">
+  {% for d, name in days %}<a class="chip{{ ' on' if d == day }}" href="/people/{{ person.id }}/readings?day={{ d.isoformat() }}"{% if d == day %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+</nav>
+
+{% macro table(rows, caption, fmt) %}
+<div class="tablewrap">
+<table><caption class="sr-only">{{ caption }}</caption>
+  <thead><tr>
+    <th scope="col">{{ "Time" if fmt == "%-I:%M %p" else "Hour" }}</th><th scope="col">Active?</th><th scope="col">Steps</th>
+    <th scope="col">Screen on</th><th scope="col">Phone sensed</th><th scope="col">Light</th>
+    <th scope="col">Movement</th><th scope="col">Battery</th>
+  </tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <th scope="row">{{ r.start.strftime(fmt) | lower }}</th>
+    <td>{{ "Yes" if r.active else "No" }}</td>
+    <td>{{ "{:,}".format(r.steps) if r.steps else "–" }}</td>
+    <td>{{ r.screen_on or "–" }}</td>
+    <td>{{ r.sensed_words or "–" }}</td>
+    <td>{% if r.light is not none %}{{ r.light_words }} <small>({{ r.light | round | int }} lux)</small>{% else %}–{% endif %}</td>
+    <td>{{ r.motion_words or "–" }}</td>
+    <td>{% if r.battery is not none %}{{ (r.battery * 100) | round | int }}%{% if r.charging %} <small>charging</small>{% endif %}{% else %}–{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endmacro %}
+
+<div class="card">
+  <b>By hour</b>
+  {% if hours %}{{ table(hours, "Readings by hour", "%-I %p") }}
+  {% else %}<p>Nothing was sent for this day{{ " yet" if is_today }}.</p>{% endif %}
+</div>
+
+{% if is_today %}
+<div class="card">
+  <b>The last hour, minute by minute</b>
+  {% if minutes %}{{ table(minutes, "Readings in the last hour, newest first", "%-I:%M %p") }}
+  {% else %}<p>Nothing in the last hour. The phone sends about every 15 minutes; on the phone, Settings, Connection, Upload now sends at once.</p>{% endif %}
+</div>
+{% endif %}
+
+<h2>What the columns mean</h2>
+<div class="card">
+  <ul>
+    <li><b>Active?</b> Yes if there were steps, the screen turned on or off, or the phone sensed walking, running or cycling. This is the same test the alerts use.</li>
+    <li><b>Steps</b>: from the phone's step counter, so only while the phone is carried.</li>
+    <li><b>Screen on</b>: how many times the screen was turned on.</li>
+    <li><b>Phone sensed</b>: what Android's activity recognition reported, such as still, walking or in a vehicle.</li>
+    <li><b>Light</b>: the room light at the phone. Dark is under {{ thresholds.dark | int }} lux (a dark room, or the phone in a bag or pocket), dim under {{ thresholds.dim | int }}, bright above. A light reading at night isn't a concern by itself.</li>
+    <li><b>Movement</b>: how much the phone itself moved. Still means lying flat, small movements means being held or nudged, moving means carried about.</li>
+    <li><b>Battery</b>: the newest battery reading in that period.</li>
+  </ul>
+  <p class="muted small">Times are in {{ person.timezone }}. Hours or minutes with nothing sent are left out. Location is never recorded.</p>
+</div>
+{% endblock %}

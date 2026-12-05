@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% import "_icons.html" as icon %}
+{% block content %}
+{# ADR 0038: how Elder Activity decides, in plain words, with this person's own settings when there is one.
+   Keep in step with app/rules.py and app/details.py. #}
+{% set who = person.display_name if person else "the person you look after" %}
+<p>{{ brand.product.name }} only knows what {{ who }}'s phone sends. It never listens, watches or tracks where they are.
+  Here is exactly how it decides.</p>
+
+<h2>What counts as activity</h2>
+<div class="card">
+  <p>Any of these, from {{ who }}'s phone:</p>
+  <ul>
+    <li><b>Steps</b>: the phone's step counter goes up.</li>
+    <li><b>Screen</b>: the screen turns on or off, for example to check the time or answer a call.</li>
+    <li><b>Moving about</b>: the phone senses {{ active_types | join(", ") }}.</li>
+  </ul>
+  <p>These <b>don't</b> count: the room getting lighter or darker, the phone being in a vehicle, small movements
+    of the phone, and charging. They are recorded, and you can see them in Detailed readings, but on their own they
+    don't show that someone is up and about.</p>
+</div>
+
+<h2>The two alerts</h2>
+<div class="card">{{ icon.badge("red", "Needs attention", true) }}
+  <p>Between <b>{{ timing.waking_from }}</b> and <b>{{ timing.waking_to }}</b> (waking hours), if the data the phone
+    has sent shows no activity for <b>{{ timing.inactive_hours }} hour{{ "s" if timing.inactive_hours != 1 }}</b>.
+    Outside waking hours, no activity is expected, so there is no alert.</p></div>
+<div class="card">{{ icon.badge("amber", "Phone not sending", true) }}
+  <p>At any time, if no phone of {{ who }}'s has sent anything for <b>{{ timing.silent_hours }} hour{{ "s" if timing.silent_hours != 1 }}</b>.
+    This is about the phone (switched off, flat, or offline), not necessarily about {{ who }}, so it's a separate alert.
+    A phone that is slow to send never causes a "Needs attention" alert by itself.</p></div>
+<div class="card">{{ icon.badge("green", "All OK", true) }}
+  <p>No open alert. "Last active" is the last time the phone showed activity; "Phone last sent data" is when it last
+    sent anything. The Today page warns if the phone hasn't sent for over {{ stale_hours }} hour{{ "s" if stale_hours != 1 }}.</p></div>
+{% if person %}
+<p class="muted">These are {{ person.display_name }}'s own settings.{% if person.can_change %} <a href="/people/{{ person.id }}/alert-times">Change alert times</a>.{% endif %}</p>
+{% else %}
+<p class="muted">These are the settings a new person starts with. Each person's can be changed under their Alert times.</p>
+{% endif %}
+
+<h2>What it can't know</h2>
+<div class="card">
+  <ul>
+    <li>A phone left at home, on the charger or in a drawer looks like no activity, even if {{ who }} is busy.</li>
+    <li>It isn't a fall detector and doesn't measure health. It notices when the usual signs of activity stop.</li>
+    <li>The phone sends about every 15 minutes, so what you see can be up to a quarter of an hour behind.</li>
+  </ul>
+</div>
+<p><b>This is a wellness aid, not a medical device or an emergency service. In an emergency, call 000.</b></p>
+{% if person %}
+<a class="btn secondary" href="/people/{{ person.id }}/readings">See {{ person.display_name }}'s detailed readings</a>
+{% endif %}
+{% endblock %}

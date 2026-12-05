@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.9 |
+| **Document version** | 1.10 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
 | **Date** | 2026-12-03 |
 | **Owner** | Ambi |
@@ -305,6 +305,12 @@ Priority: Must | Release: W1 | Stories: - | Verification: T | Status: Implemente
 
 When a setup link is opened in a browser, the service shall show, without signing in and without looking the code up, how to install the app (`pairing.install_url`) and enter the code. When `pairing.android_cert_sha256` is set, the service shall publish `/.well-known/assetlinks.json` for `pairing.android_package`, so the link opens the app.
 
+#### EA-FR-HH-010 One phone per person
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+A person shall have one phone in normal use. When a phone is added for a person who already has one, it shall replace it: a phone still waiting to connect shall stop working at once, and a connected phone shall keep sending until the new phone sends its first data, when the service shall remove it and tell whoever added the new phone. The web app shall offer "Replace phone" instead of "Add a phone" while the person has a phone (ADR 0038).
+
 ### 3.4 Alert rules (RUL)
 
 #### EA-FR-RUL-001 No activity during waking hours
@@ -604,6 +610,24 @@ The service shall offer today and the six days before it, each with steps and ac
 Priority: Must | Release: W1 | Stories: D-1 | Verification: T, I | Status: Implemented
 
 The web app shall not show any location information.
+
+#### EA-FR-VIEW-010 How it decides
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+The web app shall explain to any member, in plain words, what counts as activity, when each alert is sent, with the person's own alert settings, and what the service can't know; the person's status shall link to it ("Why?"), and Help shall link to a version with the default settings (ADR 0038).
+
+#### EA-FR-VIEW-011 Detailed readings
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+The web app shall show any member, for each of the days the app keeps, every sensor the person's phones sent, by local hour, and for today also the last hour by minute: whether it counts as activity (the alert rules' own test), steps, screen turned on, the activity the phone sensed, light and movement in words with their values, and battery. Periods with nothing sent shall be left out, and no location shall be shown (ADR 0038).
+
+#### EA-FR-VIEW-012 Plain status words
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+A person whose phone is connected but has shown no activity yet shall be described as "Phone connected · no activity seen yet", not by a time span the data doesn't cover (ADR 0038).
 
 ### 3.11 Managing a household (MAN)
 
@@ -1338,3 +1362,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.7 | 2026-12-03 | Sign-in codes (ADR 0036): new EA-FR-AUTH-010; `web.signin_code_attempts` (5) |
 | 1.8 | 2026-12-03 | Family app on Google Play (ADR 0037): new EA-FR-BRD-004 and EA-FR-ADM-010 (a sign-in for app review); `family_app` settings and `admin.review_signin_days` (30) |
 | 1.9 | 2026-12-04 | One way in for both apps (EA-FR-BRD-005): the sign-in page points the older person's phone to the phone app; `pairing.install_url` defaults to its Google Play page |
+| 1.10 | 2026-12-05 | Transparency (ADR 0038): how it decides with "Why?" links (EA-FR-VIEW-010), Detailed readings (EA-FR-VIEW-011), plain status words (EA-FR-VIEW-012), one phone per person with Replace phone (EA-FR-HH-010) |

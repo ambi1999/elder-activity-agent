@@ -1,6 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
-<p>You'll get a code to scan on {{ person.display_name }}'s phone, in the Sensor Logger app.</p>
+{# ADR 0035, 0038: one phone per person. With a phone already there, the new one replaces it. #}
+{% set connected = current | selectattr("status", "equalto", "active") | list %}
+{% set waiting = current | selectattr("status", "equalto", "pending") | list %}
+{% if connected %}
+<div class="banner none"><p><b>This replaces {{ connected | map(attribute="name") | join(" and ") }}.</b>
+  It keeps sending until the new phone connects, then it's removed, so there's no gap. Its past activity stays.</p></div>
+{% elif waiting %}
+<div class="banner none"><p><b>This replaces {{ waiting | map(attribute="name") | join(" and ") }}</b>, which hasn't connected yet: its setup code stops working.</p></div>
+{% endif %}
+<p>You'll get a setup code and a link to send to {{ person.display_name }}'s phone, for the {{ sensor_app.name }} app.</p>
 <form method="post" action="/people/{{ person.id }}/phones/add" novalidate>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="field">

@@ -151,6 +151,16 @@ def add_phone(
     """
     if not 1 <= len(device_name) <= MAX_DEVICE_NAME:
         raise ValueError(f"A phone's name must be 1 to {MAX_DEVICE_NAME} characters.")
+    # One phone per person (ADR 0038): a new code replaces any phone still waiting to connect.
+    # A connected phone keeps working until the new one connects (retire_replaced_phones).
+    conn.execute(
+        text("""
+            UPDATE devices SET status = 'revoked', revoked_at = now(), pending_expires_at = NULL,
+                               setup_code_hash = NULL
+            WHERE person_id = :person AND status = 'pending'
+        """),
+        {"person": person.id},
+    )
     expires_at = now + settings.pairing.setup_code_lifetime
     code = devices.new_setup_code()
     device, token = devices.create_device(
@@ -166,6 +176,27 @@ def add_phone(
         settings.server.readings_endpoint, token, device_name, settings.pairing.device_profile
     )
     return NewPhone(device=device, expires_at=expires_at, provisioning=payload, setup_code=code)
+
+
+def retire_replaced_phones(conn: Connection, device_id: uuid.UUID) -> list[str]:
+    """Remove the person's other phones once this one has connected (one phone per person, ADR 0038).
+
+    The old phone kept sending until now, so there's no gap. Its data stays.
+
+    Returns:
+        The names of the phones removed, for the "connected" email.
+    """
+    rows = conn.execute(
+        text("""
+            UPDATE devices SET status = 'revoked', revoked_at = now(), pending_expires_at = NULL,
+                               setup_code_hash = NULL
+            WHERE person_id = (SELECT person_id FROM devices WHERE id = :id)
+              AND id <> :id AND status <> 'revoked'
+            RETURNING name
+        """),
+        {"id": device_id},
+    ).all()
+    return sorted(row.name for row in rows)
 
 
 def setup_link(code: str, settings: Settings) -> str:

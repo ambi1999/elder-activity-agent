@@ -7,14 +7,15 @@
 {% if s.level in ("red", "amber") %}
 <div class="banner {{ s.level }}">
   {{ icon.badge(s.level, s.words, true) }}
-  <p>{{ s.detail }}.</p>
+  <p>{{ s.detail }}. <a class="why" href="/people/{{ person.id }}/how-it-works">Why?</a></p>
   <a class="btn secondary" href="/alerts/{{ s.alert.id }}">Open the alert</a>
 </div>
 {% elif s.level == "none" %}
 <div class="banner none">{{ icon.badge("none", s.words, true) }}<p>No phone is connected for {{ person.display_name }} yet.</p>
   {% if person.can_change %}<a class="btn" href="/people/{{ person.id }}/phones/add">Add a phone</a>{% endif %}</div>
 {% else %}
-<div class="banner green">{{ icon.badge("green", s.words, true) }}<p>{% if last_active %}Last active {{ last_active }}.{% else %}No activity in the last 2 days.{% endif %}</p></div>
+<div class="banner green">{{ icon.badge("green", s.words, true) }}<p>{% if last_active %}Last active {{ last_active }}.{% else %}{{ person.display_name }}'s phone is connected, but hasn't shown any activity yet (steps, screen use or walking).{% endif %}
+  <a class="why" href="/people/{{ person.id }}/how-it-works">Why?</a></p></div>
 {% endif %}
 
 <div class="grid2">
@@ -29,7 +30,8 @@
 
 <ul class="list">
   <li><a class="item" href="/people/{{ person.id }}/days"><span class="grow">Past days</span>{{ icon.chev() }}</a></li>
-  <li><a class="item" href="/people/{{ person.id }}/phones"><span class="grow">Phones</span>{{ icon.chev() }}</a></li>
+  <li><a class="item" href="/people/{{ person.id }}/readings"><span class="grow">Detailed readings<small>Every sensor, hour by hour</small></span>{{ icon.chev() }}</a></li>
+  <li><a class="item" href="/people/{{ person.id }}/phones"><span class="grow">Phone</span>{{ icon.chev() }}</a></li>
   <li><a class="item" href="/people/{{ person.id }}/alert-times"><span class="grow">Alert times</span>{{ icon.chev() }}</a></li>
   <li><a class="item" href="/people/{{ person.id }}/contacts"><span class="grow">Contacts<small>Who gets alerts</small></span>{{ icon.chev() }}</a></li>
   <li><a class="item" href="/people/{{ person.id }}/members"><span class="grow">Members<small>Who can see {{ person.display_name }}</small></span>{{ icon.chev() }}</a></li>

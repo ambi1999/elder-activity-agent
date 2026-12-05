@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% import "_icons.html" as icon %}
 {% block content %}
-{# Stories C3-3 and D-3: connected phones and phones waiting for their first data. #}
+{# Stories C3-3 and D-3: the phone, or a new phone waiting to replace it (ADR 0038). #}
+{% set active = phones | selectattr("status", "equalto", "active") | list %}
+{% set waiting = phones | selectattr("status", "equalto", "pending") | list %}
+{% if active and waiting %}<p class="banner none" role="status">When {{ waiting[0].name }} connects, {{ active | map(attribute="name") | join(" and ") }} will be removed.</p>{% endif %}
 {% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
 {% if phones %}
 <ul class="list">
@@ -30,7 +33,12 @@
 </ul>
 {% else %}<div class="card empty">No phone yet.</div>{% endif %}
 {% if person.can_change %}
+{# One phone per person (ADR 0038): with a phone already there, the button replaces it. #}
+{% if phones %}
+<a class="btn" href="/people/{{ person.id }}/phones/add">Replace phone</a>
+<p class="muted small">For a new phone: the old one keeps sending until the new one connects, then it's removed. Removing a phone stops it sending at once. The activity it already sent stays.</p>
+{% else %}
 <a class="btn" href="/people/{{ person.id }}/phones/add">Add a phone</a>
-<p class="muted small">Removing a phone stops it sending at once. The activity it already sent stays.</p>
+{% endif %}
 {% else %}{% if not person.is_stopped %}<p class="muted small">Only an owner can add or remove phones.</p>{% endif %}{% endif %}
 {% endblock %}
