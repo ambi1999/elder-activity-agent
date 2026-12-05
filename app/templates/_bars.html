@@ -1,0 +1,19 @@
+{# Small bar charts (ADR 0039): a picture for sighted users, and the same numbers as a table for everyone.
+   heights are 0 to 1; rows are (label, value) pairs for the table. #}
+{% macro bars(title, note, heights, axis, rows, first_col) %}
+<div class="card chartcard">
+  <b>{{ title }}</b>
+  {% if note %}<p class="muted small">{{ note }}</p>{% endif %}
+  {% set width = heights | length * 10 %}
+  <svg class="chart" viewBox="0 0 {{ width }} 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    {% for h in heights %}{% set bh = (h * 76) | round(1) %}<rect x="{{ loop.index0 * 10 + 1 }}" y="{{ 78 - bh }}" width="8" height="{{ bh + 2 }}" rx="1"/>{% endfor %}
+  </svg>
+  <div class="axis" aria-hidden="true">{% for a in axis %}<span>{{ a }}</span>{% endfor %}</div>
+  <details><summary>Show as a table</summary>
+    <table><caption class="sr-only">{{ title }}</caption>
+      <thead><tr><th scope="col">{{ first_col }}</th><th scope="col">{{ title }}</th></tr></thead>
+      <tbody>{% for label, value in rows if value %}<tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </details>
+</div>
+{% endmacro %}

@@ -42,6 +42,13 @@ class Status:
     last_data_at: datetime | None
     steps_today: int | None
     battery: float | None  # 0 to 1
+    steps_by_hour: tuple[int, ...] = ()  # today, local hours 0 to 23, for the overview's small chart (ADR 0039)
+
+    @property
+    def spark(self) -> list[float]:
+        """Today's steps by hour as bar heights from 0 to 1, or [] if there were none."""
+        top = max(self.steps_by_hour, default=0)
+        return [n / top for n in self.steps_by_hour] if top else []
 
     @property
     def words(self) -> str:
@@ -139,6 +146,7 @@ def person_status(
         last_data_at=snap.state.last_data_at,
         steps_today=snap.steps_today,
         battery=snap.battery,
+        steps_by_hour=tuple(day_activity(conn, person, today(now, person.timezone)).steps_by_hour),
     )
 
 

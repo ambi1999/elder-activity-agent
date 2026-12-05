@@ -9,10 +9,16 @@
   <input id="q" name="q" value="{{ q }}" maxlength="100" placeholder="e.g. daughter@example.com">
 </form>
 <a class="btn" href="/admin/families/new">Create a family</a>
+<form method="post" action="/admin/demo">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="btn secondary" type="submit">Create or refresh the demo family</button>
+</form>
+<p class="muted small">A demo household with Mum and Dad and 7 days of sample readings, to show Elder Activity without a real phone. You become its owner. It never sends alerts; refresh it before showing it so today's data is up to the minute.</p>
 {% if rows %}
 <ul class="list">
   {% for h in rows %}
-  {% if h.delete_due(today, settings) %}{% set level, words = "red", "Delete due" %}
+  {% if h.demo %}{% set level, words = "none", "Demo" %}
+  {% elif h.delete_due(today, settings) %}{% set level, words = "red", "Delete due" %}
   {% elif h.left %}{% set level, words = "amber", "Left" %}
   {% elif h.stopped %}{% set level, words = "red", "Stopped" %}
   {% elif h.overdue(today) %}{% set level, words = "amber", "Overdue" %}

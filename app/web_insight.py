@@ -2,7 +2,8 @@
 
     GET /how-it-works                       how activity and alerts are decided, with the default settings
     GET /people/{id}/how-it-works           the same, with this person's own alert settings
-    GET /people/{id}/readings?day=...       every sensor for one day, by hour, and the last hour by minute
+    GET /people/{id}/readings?day=...       every sensor for one day as charts and by hour, and the last hour by minute
+    GET /people/{id}/week                   the last 7 days: steps, active hours, getting up, bed, nights (ADR 0039)
 
 Any member of the person's household may see them, owners and viewers alike.
 """
@@ -12,7 +13,7 @@ from datetime import date, time, timedelta
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
-from app import alerts, db, details, overview, rules
+from app import alerts, db, details, overview, rules, week
 from app.settings import get_settings
 from app.web import go, not_found, render, session_for, utc_now
 from app.web_manage import _base, _person
@@ -90,6 +91,7 @@ def readings_page(request: Request, person_id: str, day: str = "") -> Response:
         person,
         "Detailed readings",
         hours=hours,
+        charts=details.day_charts(hours),
         minutes=minutes,
         label=label,
         day=wanted,
@@ -103,3 +105,35 @@ def readings_page(request: Request, person_id: str, day: str = "") -> Response:
         },
     )
     return render(request, "readings.html", context, session)
+
+
+@router.get("/people/{person_id}/week", response_class=HTMLResponse, include_in_schema=False)
+def week_page(request: Request, person_id: str) -> Response:
+    """The last 7 days at a glance, to compare days: steps, active hours, getting up, bed, nights."""
+    found = _person(request, person_id)
+    if isinstance(found, Response):
+        return found
+    session, person = found
+    now = utc_now()
+    with db.get_engine().connect() as conn:
+        days = week.week(conn, person, now)
+    oldest_first = list(reversed(days))
+    biggest_steps = max((d.steps for d in days), default=0) or 1
+    biggest_wakes = max((d.wakes or 0 for d in days), default=0) or 1
+    context = _base(
+        person,
+        "This week",
+        days=days,
+        labels=[d.day.strftime("%a") for d in oldest_first],
+        charts=[
+            ("Steps", [d.steps / biggest_steps for d in oldest_first], [f"{d.steps:,}" for d in oldest_first]),
+            ("Active hours", [d.active_hours / 24 for d in oldest_first], [str(d.active_hours) for d in oldest_first]),
+            (
+                "Woke in the night",
+                [(d.wakes or 0) / biggest_wakes for d in oldest_first],
+                ["–" if d.wakes is None else str(d.wakes) for d in oldest_first],
+            ),
+        ],
+        table_days=[d.label for d in oldest_first],
+    )
+    return render(request, "week.html", context, session)

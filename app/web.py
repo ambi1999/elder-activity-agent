@@ -47,7 +47,9 @@ router = APIRouter()
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
 # Words for times, available in every template: when(moment, timezone, now) and ago(moment, now).
-TEMPLATES.env.globals.update(when=overview.when, ago=overview.ago)
+TEMPLATES.env.globals.update(when=overview.when, ago=overview.ago, clock=messages.clock)
+# Pairs labels with values for the table versions of charts: labels | zip(values).
+TEMPLATES.env.filters["zip"] = zip
 COOKIE = "__Host-session"  # __Host-: only this exact site, only over HTTPS, path "/"
 RECENT = timedelta(days=7)  # closed alerts shown under "Recent"
 VERSION = "0.8.0"
@@ -188,10 +190,11 @@ def go(url: str) -> RedirectResponse:
 
 @router.get("/", include_in_schema=False)
 def start(request: Request) -> Response:
-    """Send the visitor to the right first page."""
+    """What Elder Activity is, for a visitor who isn't signed in (ADR 0039); otherwise the right first page."""
     session = session_for(request)
     if session is None:
-        return go("/signin")
+        context = {"title": get_brand().product.name, "support_email": get_settings().admin.support_email}
+        return render(request, "landing.html", context)
     with db.get_engine().connect() as conn:
         people = access.people_for(conn, session.user.id)
     # Someone looking after one person goes straight to that person's day (ADR 0028).

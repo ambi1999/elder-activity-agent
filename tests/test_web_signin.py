@@ -44,7 +44,7 @@ def emailed_link(notifiers) -> str:
 
 def test_signed_out_visitors_go_to_sign_in(migrated_db):
     client = new_client()
-    for path in ["/", "/people", "/alerts", "/settings", "/help", "/about"]:
+    for path in ["/people", "/alerts", "/settings", "/help", "/about"]:
         response = client.get(path)
         assert response.status_code == 303, path
         assert response.headers["location"] == "/signin"

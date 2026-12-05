@@ -24,7 +24,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
-from app import admin, auth, db, households, messages
+from app import admin, auth, db, demo, households, messages
 from app.brand import get_brand
 from app.settings import get_settings
 from app.web import go, not_found, parse_id, refused, render, same_site, session_for, utc_now
@@ -369,6 +369,20 @@ def admin_review_signin(
         "signin_page": f"{get_settings().server.public_url}/signin/code",
     }
     return render(request, "admin_review_signin.html", context, session)
+
+
+@router.post("/admin/demo", response_class=HTMLResponse, include_in_schema=False)
+def admin_demo(request: Request, csrf: str = Form("")) -> Response:
+    """Create the admin's demo family, or refresh its sample data up to now, then show it (ADR 0039)."""
+    found = _admin(request)
+    if isinstance(found, Response):
+        return found
+    session = found
+    if (problem := _form_refused(request, session, csrf)) is not None:
+        return problem
+    with db.get_engine().begin() as conn:
+        demo.make_demo(conn, session.user, utc_now())
+    return go("/people")
 
 
 # ---------------------------------------------------------------------------

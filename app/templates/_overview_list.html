@@ -14,7 +14,8 @@
   {% for s in statuses if s.level == level %}
   <li><a class="item person {{ level }}" href="/people/{{ s.person.id }}">
     {{ icon.badge(level, s.words) }}
-    <span class="grow"><b>{{ s.person.display_name }}</b><small>{% if s.person.is_stopped %}Service paused · {% endif %}{{ s.detail }}</small></span>
+    <span class="grow"><b>{{ s.person.display_name }}</b><small>{% if s.person.is_stopped %}Service paused · {% endif %}{{ s.detail }}</small>
+      {% if s.spark %}<svg class="spark" viewBox="0 0 240 22" preserveAspectRatio="none" role="img" aria-label="Steps today: {{ '{:,}'.format(s.steps_by_hour | sum) }}">{% for h in s.spark %}<rect x="{{ loop.index0 * 10 + 1 }}" y="{{ 21 - (h * 20) | round(1) }}" width="8" height="{{ (h * 20) | round(1) + 1 }}" rx="1"/>{% endfor %}</svg>{% endif %}</span>
     {{ icon.chev() }}
   </a></li>
   {% endfor %}

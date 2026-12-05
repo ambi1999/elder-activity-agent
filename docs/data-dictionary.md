@@ -149,6 +149,7 @@ A family or care group. Everything else (people, phones, contacts, members) belo
 | `status` | text | yes | active, or stopped by an admin (for example, not paid): members can still look, but nothing can be changed and no alerts are sent. |
 | `paid_until` | date | no | Last day the household has paid for, entered by an admin after a payment. A record only: nothing stops automatically. Empty if never entered. |
 | `left_on` | date | no | Day an admin recorded that the household left the service (it is also stopped). Its information is deleted privacy.delete_after_left_days later. Empty while it is a customer. |
+| `demo` | boolean | yes | True for a demo household the admin made with sample data, to show the web app (ADR 0039). The alert check skips it. |
 
 ## ingested_batches
 
