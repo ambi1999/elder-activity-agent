@@ -191,3 +191,19 @@ a.chip.on { color: var(--on-primary); background: var(--primary); border-color: 
 .chartcard .muted.small { margin: 2px 0 0; }
 .spark { display: block; width: 100%; max-width: 12rem; height: 22px; margin-top: 4px; }
 .spark rect { fill: var(--bar); opacity: .7; }
+
+/* Getting started guide, with pictures (ADR 0040) */
+.gstep { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; break-inside: avoid; }
+.gtext { flex: 1 1 18rem; min-width: 0; }
+.gtext h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 1.1rem; }
+.gtext p { margin: 6px 0 0; } .gtext ul { margin: 6px 0 0; padding-left: 1.2em; }
+.gnum { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: .9rem; }
+.gshot { flex: 0 1 240px; width: 240px; max-width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); margin: 0 auto; }
+@media print {
+  .side, .tabs, .top .iconbtn, .acct, .skip, .foot { display: none !important; }
+  .content, .main { max-width: none !important; }
+  .card { break-inside: avoid; }
+  .gstep { flex-wrap: nowrap; border-color: #ccc; }
+  .gshot { flex: none; width: 170px; }
+  a { color: inherit; }
+}

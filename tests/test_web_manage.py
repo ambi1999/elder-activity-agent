@@ -291,6 +291,7 @@ def test_an_owner_invites_someone_who_can_then_sign_in(migrated_db, family, noti
     assert address == "nurse@example.com"
     assert message.subject.startswith("Daughter invited you")
     assert "72 hours" in message.text
+    assert "/guide\n" in message.text or message.text.endswith("/guide")  # the getting started guide (ADR 0040)
 
     # The invitation's link signs the nurse in, and she sees Mum.
     path = f"/signin/link/{LINK.search(message.text).group(1)}"

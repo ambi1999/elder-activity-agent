@@ -140,8 +140,11 @@ def signin_link(product: str, link: str, minutes: int, code: str = "") -> Messag
     )
 
 
-def invitation(product: str, by: str, people: str, link: str, hours: int, code: str = "") -> Message:
-    """The email inviting someone to see a household in the web app (step D2); with a sign-in code (ADR 0036)."""
+def invitation(product: str, by: str, people: str, link: str, hours: int, code: str = "", guide: str = "") -> Message:
+    """The email inviting someone to see a household in the web app (step D2); with a sign-in code (ADR 0036).
+
+    ``guide`` is the address of the getting started guide (ADR 0040), shown when given.
+    """
     how = (
         f"Open this link to sign in. It works once, for {hours} hours:\n\n{link}"
         if not code
@@ -156,6 +159,11 @@ def invitation(product: str, by: str, people: str, link: str, hours: int, code: 
             f"{by} invited you to see how {people} is doing in {product}, and to get its alerts if they add you "
             f"as a contact.\n\n{how}\n\n"
             f"Later, sign in with this email address at the same site: a new code and link are emailed each time."
+            + (
+                f"\n\nNew to {product}? A short guide with pictures, for you and for {people}'s phone:\n{guide}"
+                if guide
+                else ""
+            )
         ),
     )
 

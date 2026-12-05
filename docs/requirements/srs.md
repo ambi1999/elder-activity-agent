@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document version** | 1.11 |
+| **Document version** | 1.12 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
-| **Date** | 2026-12-03 |
+| **Date** | 2026-12-05 |
 | **Owner** | Ambi |
 | **Structure** | Based on ISO/IEC/IEEE 29148:2018, tailored for an agile project; the same conventions as phone-sensor-logger's SRS |
 
@@ -731,6 +731,12 @@ Priority: Should | Release: B | Stories: - | Verification: T | Status: Implement
 
 A visitor who isn't signed in shall see what the service is, how it works, how it protects privacy, that it isn't an emergency service, and how to join the pilot (`admin.support_email`, or the company's website), with Sign in and a link to the phone app; no prices or payment steps (ADR 0039).
 
+#### EA-FR-BRD-007 A getting started guide
+
+Priority: Should | Release: B | Stories: - | Verification: T | Status: Implemented
+
+Anyone, signed in or not, shall be able to read a getting started guide at `/guide`, with a picture for each step: for the family (signing in, connecting the phone, Today, This week, Detailed readings, alert times and contacts) and for the phone of the person being looked after (`#phone`). The front page, Help and the invitation email shall link to it (ADR 0040).
+
 ### 3.13 Configuration and operations (OPS)
 
 #### EA-FR-OPS-001 Typed, documented settings
@@ -1397,3 +1403,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.9 | 2026-12-04 | One way in for both apps (EA-FR-BRD-005): the sign-in page points the older person's phone to the phone app; `pairing.install_url` defaults to its Google Play page |
 | 1.10 | 2026-12-05 | Transparency (ADR 0038): how it decides with "Why?" links (EA-FR-VIEW-010), Detailed readings (EA-FR-VIEW-011), plain status words (EA-FR-VIEW-012), one phone per person with Replace phone (EA-FR-HH-010) |
 | 1.11 | 2026-12-05 | Charts, This week and a demo family (ADR 0039): new EA-FR-VIEW-013 to 015, EA-FR-BRD-006 front page, EA-FR-ADM-011 demo family; why light and movement are kept (How it decides, privacy policy, terms version 2026-12-05) |
+| 1.12 | 2026-12-05 | Getting started guide with pictures (ADR 0040): new EA-FR-BRD-007; linked from the front page, Help and the invitation email |

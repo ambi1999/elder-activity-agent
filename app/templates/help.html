@@ -2,6 +2,7 @@
 {% import "_icons.html" as icon %}
 {% block content %}
 <ul class="list">
+  <li><a class="item" href="/guide"><span class="grow">Getting started<small>Setting up, with pictures: for you and for the phone</small></span>{{ icon.chev() }}</a></li>
   <li><a class="item" href="/how-it-works"><span class="grow">How {{ brand.product.name }} decides<small>What counts as activity, and when alerts are sent</small></span>{{ icon.chev() }}</a></li>
 </ul>
 <div class="card">{{ icon.badge("red", "Needs attention", true) }}<p>The phone has shown no steps, screen use or walking for longer than usual during waking hours. Someone should check.</p></div>
