@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block content %}
+{# ADR 0040: a short, public guide with pictures, for families and for the phone of the person
+   they look after. Linked from the front page, Help, the invitation email and the phone app's
+   Settings ("How to use this app", which opens #phone). The pictures are illustrations. #}
+{% macro step(n, heading, image, alt) %}
+<div class="gstep">
+  <div class="gtext"><h3><span class="gnum">{{ n }}</span>{{ heading }}</h3>{{ caller() }}</div>
+  {% if image %}<img class="gshot" src="/static/guide/{{ image }}" alt="{{ alt }}" width="240" loading="lazy">{% endif %}
+</div>
+{% endmacro %}
+
+<div class="card">
+  <p class="lead">{{ brand.product.name }} lets a family see that Mum or Dad's day is going as usual, from the phone
+    they already carry, and tells you if something looks unusual.</p>
+  <p>There are two parts: <a href="#family">the family</a> sees their day on this website or in the
+    {{ brand.product.name }} app, and <a href="#phone">their own phone</a> runs {{ sensor_app.name }}.
+    It takes about 10 minutes to set up.</p>
+  <p class="muted small">The pictures are illustrations; your screens may look slightly different.</p>
+</div>
+
+<h2 id="family">For the family</h2>
+
+{% call step(1, "Sign in", "family-1-sign-in.png", "The sign-in page asking for the 6-digit code from the email") %}
+<p>Open the invitation email and tap the link. Or go to this website, choose <b>Sign in</b>, enter your email
+  address and type the <b>6-digit code</b> from the email. Each code works once.</p>
+<p>The first time, read and agree to the terms and privacy policy.</p>
+{% endcall %}
+
+{% call step(2, "Connect Mum's phone", "family-2-add-phone.png", "A setup code, K7PQ-4XM9, with Share and Copy message buttons and a QR code") %}
+<p>Open <b>Mum</b>, then <b>Phone</b>, then <b>Add a phone</b>. You get a <b>setup code</b>.</p>
+<ul>
+  <li><b>Phone not with you?</b> Tap <b>Share</b> to send Mum the link by message.</li>
+  <li><b>Phone with you?</b> Scan the QR code with her phone.</li>
+</ul>
+<p>Then follow <a href="#phone">the steps for her phone</a>. This page says when it's connected.</p>
+{% endcall %}
+
+{% call step(3, "See her day", "family-3-today.png", "Mum's Today page: All OK, last active 9:32 am, steps, active hours, battery and a chart of steps by hour") %}
+<p><b>Today</b> shows at a glance whether all is well: when she was last active, her steps, the hours she was
+  active, and her phone's battery.</p>
+<p>Tap <b>Why?</b> to see exactly what counts as activity and when you'd be told.</p>
+{% endcall %}
+
+{% call step(4, "Compare with the rest of the week", "family-4-this-week.png", "This week: charts of steps and times woken in the night, and a table of when she got up and went to bed") %}
+<p><b>This week</b> puts the last 7 days side by side: steps, when she got up and went to bed, and how often she
+  woke in the night. It helps spot a day or a night that's not like the others.</p>
+{% endcall %}
+
+{% call step(5, "See every reading", "family-5-detailed-readings.png", "Detailed readings: charts of steps, light and the screen through the day") %}
+<p><b>Detailed readings</b> shows everything the phone sent, as charts through the day and hour by hour:
+  steps, the screen, walking about, room light, movement and battery.</p>
+{% endcall %}
+
+{% call step(6, "Choose who is told, and when", none, "") %}
+<p>Under Mum, <b>Alert times</b> sets her usual waking hours and how long without activity should raise an
+  alert. <b>Contacts</b> are who gets told, by email or Telegram. Invite other family members under
+  <b>Members</b>.</p>
+<p>Colours: <b>green</b> all OK; <b>red</b> needs attention (no activity for longer than usual while she's
+  usually awake); <b>amber</b> her phone has stopped sending (it may be off, flat or offline).</p>
+{% endcall %}
+
+<h2 id="phone">For Mum's phone</h2>
+<p class="muted">An Android phone. Whoever sets it up can be Mum or someone helping her.</p>
+
+{% call step(1, "Install the app", "phone-1-not-connected.png", "The app's Home: Not connected yet, with Set up with your family") %}
+<p>Install <a href="{{ sensor_app.url }}"><b>{{ sensor_app.name }}</b> from Google Play</a>. It's free. Open it:
+  it says <b>Not connected yet</b>.</p>
+{% endcall %}
+
+{% call step(2, "Enter the setup code", "phone-2-enter-code.png", "The Family tab: Enter setup code, with the code K7PQ-4XM9 typed in") %}
+<p>Tap the <b>setup link</b> the family sent; it opens the app. Or open <b>Family</b>, type the
+  <b>setup code</b> and tap <b>Use setup code</b>, or tap <b>Scan setup code</b> to scan the QR code.</p>
+{% endcall %}
+
+{% call step(3, "Agree to share", "phone-3-agree.png", "What is shared: steps, light, battery, screen, activity and motion, with Agree and connect") %}
+<p>The app shows exactly what will be shared: steps, light, battery, the screen, activity and movement.
+  <b>Never where she is</b>, and nothing she says or sees.</p>
+<p>Tap <b>Agree and connect</b>. She can stop sharing at any time.</p>
+{% endcall %}
+
+{% call step(4, "Start recording", "phone-4-start.png", "Home: Not recording, with Start recording, and Keep recording overnight, with Allow") %}
+<p>On <b>Home</b>, tap <b>Start recording</b>. Android asks to allow physical activity and notifications:
+  tap <b>Allow</b> each time.</p>
+{% endcall %}
+
+{% call step(5, "Keep recording overnight", "phone-5-battery-question.png", "Android asks: Let app always run in background? with Deny and Allow") %}
+<p>Some phones pause apps at night. Under <b>Keep recording overnight</b>, tap <b>Allow</b>, then
+  <b>Allow</b> again when Android asks.</p>
+<p class="muted small">If nothing asks: open the phone's Settings, search for <b>battery</b>, find
+  {{ sensor_app.name }}, and choose <b>Unrestricted</b> or <b>Don't optimise</b>.</p>
+{% endcall %}
+
+{% call step(6, "That's it", "phone-6-recording.png", "Home: Recording, your family is up to date, with Send now and Sent just now") %}
+<p>Home says <b>✓ Recording</b>. It sends to the family by itself about every 15 minutes. To check now, tap
+  <b>Send now</b>: it says <b>✓ Sent just now</b>.</p>
+<p>Day to day, Mum just <b>carries her phone</b> as usual and <b>charges it overnight</b>. There's nothing else to do.</p>
+{% endcall %}
+
+{% call step(7, "If something isn't right", "phone-7-settings.png", "Settings: Phone checks, with permissions and battery both ticked") %}
+<p>Open <b>Settings</b>. <b>Phone checks</b> show whether the app has what it needs; tap <b>Fix</b> next to
+  anything that isn't ticked. <b>Settings, How to use this app</b> opens this guide.</p>
+{% endcall %}
+
+<h2 id="questions">Questions</h2>
+<div class="card">
+  <p><b>Does it track where she is?</b> No. The app never records location.</p>
+  <p><b>What if her phone is off or flat?</b> The family sees <b>Phone not sending</b> (amber) and can be told, so
+    someone can check. It's about the phone, not about her.</p>
+  <p><b>How do we stop?</b> On her phone, tap <b>Stop recording</b> on Home, or remove the connection under
+    Family. Information is kept only as long as the <a href="/privacy">privacy policy</a> says.</p>
+  <p><b>Is it an emergency service?</b> No. It's a wellness aid. <b>In an emergency, call 000.</b></p>
+  {% if support_email %}<p><b>Need help?</b> Email <b>{{ support_email }}</b>.</p>{% endif %}
+</div>
+<p class="muted"><a href="/">Home</a>{% if not session %} · <a href="/signin">Sign in</a>{% endif %} · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p>
+{% endblock %}

@@ -51,6 +51,7 @@ This folder records the significant design decisions for the Elder Activity Agen
 | [0037](0037-family-app-on-google-play.md) | The family app on Google Play is the website in a Trusted Web Activity | Accepted |
 | [0038](0038-show-families-how-it-decides.md) | Show families how it decides, every reading, and one phone per person | Accepted |
 | [0039](0039-charts-week-demo-and-front-page.md) | Charts of every sensor, This week, a demo family and a front page | Accepted |
+| [0040](0040-getting-started-guide.md) | A getting started guide with pictures | Accepted |
 
 ## Template for new records
 

@@ -569,6 +569,7 @@ def member_invite(
         signin.link,
         settings.web.invite_link_hours,
         signin.code,
+        guide=f"{settings.server.public_url}/guide",
     )
     background.add_task(_send, user.email, message)
     return go(f"/people/{person.id}/members?done=invited")

@@ -6,6 +6,7 @@
   <p class="lead"><b>Know that Mum or Dad's day is going as usual</b>, without cameras or wearables, from the phone
     they already carry.</p>
   <a class="btn" href="/signin">Sign in</a>
+  <p><a href="/guide">Getting started: how it works, with pictures</a></p>
 </div>
 
 <h2>How it works</h2>
@@ -35,7 +36,8 @@
     <b>{{ support_email }}</b>.{% else %} To take part, contact {{ brand.company.name }}{% if brand.company.website %}
     through <a href="{{ brand.company.website }}">their website</a>{% endif %}.{% endif %}</p>
   <p class="muted small">Already invited? <a href="/signin">Sign in</a> with the email the invitation went to.
-    Setting up the phone of the person you look after? <a href="{{ sensor_app.url }}">Get {{ sensor_app.name }}</a>.</p>
+    Setting up the phone of the person you look after? <a href="{{ sensor_app.url }}">Get {{ sensor_app.name }}</a>,
+    then follow <a href="/guide#phone">the steps with pictures</a>.</p>
 </div>
 <p class="muted">Made by {{ brand.company.name }}. <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p>
 {% endblock %}

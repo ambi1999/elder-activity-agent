@@ -16,6 +16,7 @@ Pages:
     GET  /alerts/{id}           one alert;           POST /alerts/{id}/ack  "I'm checking" (story E-3)
     GET  /settings, /help, /about
     GET  /terms, /privacy       the terms and privacy policy (public)
+    GET  /guide                 getting started, with pictures (public, ADR 0040)
     GET  /agree                 agree to them before using the app;  POST records it (ADR 0033)
     GET  /manifest.webmanifest, /brand/tokens.css   installable app and brand colours (story D-4)
 
@@ -544,6 +545,18 @@ def setup_link_page(request: Request, code: str) -> Response:
     }
     status = 200 if normalised else 404
     return render(request, "setup_link.html", context, session_for(request, require_terms=False), status=status)
+
+
+@router.get("/guide", response_class=HTMLResponse, include_in_schema=False)
+def guide_page(request: Request) -> Response:
+    """Getting started, with pictures: for the family and for the phone (ADR 0040). For anyone."""
+    session = session_for(request, require_terms=False)
+    context = {
+        "title": "Getting started",
+        "up": "/help" if session else "/",
+        "support_email": get_settings().admin.support_email,
+    }
+    return render(request, "guide.html", context, session)
 
 
 @router.get("/terms", response_class=HTMLResponse, include_in_schema=False)

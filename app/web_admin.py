@@ -474,6 +474,7 @@ def admin_family_create(
         signin.link,
         settings.web.invite_link_hours,
         signin.code,
+        guide=f"{settings.server.public_url}/guide",
     )
     background.add_task(_send, owner.email, message)
     return go(f"/admin/households/{new_household.id}?done=created")

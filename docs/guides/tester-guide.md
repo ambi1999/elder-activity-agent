@@ -9,6 +9,8 @@ There are two parts:
 | **Elder Activity Sensor** app | the person being looked after ("Mum" below) | on their Android phone |
 | **Elder Activity** website | family members | elderactivity.techdatainnovate.com.au, on any phone or computer |
 
+> **Families:** send them the short version with pictures, [Getting started](https://elderactivity.techdatainnovate.com.au/guide) (`/guide` on the website, no sign-in needed).
+
 When testing on your own, you can play both parts: use your phone as "Mum's phone", and the website on a computer or the same phone.
 
 > The pictures below are illustrations: your screens may look slightly different.

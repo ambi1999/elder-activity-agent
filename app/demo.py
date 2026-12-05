@@ -26,6 +26,7 @@ DAYS = 7  # today and the six days before, as the web app shows
 PEOPLE = ("Mum", "Dad")
 WALKING = "walking"
 STILL = "still"
+SETTLING = timedelta(minutes=30)  # steps every minute this long after getting up and before bed
 
 
 @dataclass
@@ -178,7 +179,14 @@ def _sample_day(readings: Readings, device_id: uuid.UUID, day: DayPlan, now: dat
             break
         awake = day.wake <= moment < day.sleep and not _within(moment, day.naps)
         walking, night_wake = _within(moment, day.walks), _within(moment, wakes)
-        steps = rng.randint(60, 90) if walking else (rng.randint(5, 25) if awake and rng.random() < 0.15 else 0)
+        # Busy for a while after getting up and before bed, so both are clear in every sample.
+        settling = day.wake <= moment < day.wake + SETTLING or day.sleep - SETTLING <= moment < day.sleep
+        if walking:
+            steps = rng.randint(60, 90)
+        elif settling or (awake and rng.random() < 0.15):
+            steps = rng.randint(5, 25)
+        else:
+            steps = 0
         steps += rng.randint(10, 25) if night_wake and moment in day.night_wakes else 0
         if steps:
             total += steps
