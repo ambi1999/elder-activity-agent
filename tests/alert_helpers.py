@@ -78,8 +78,9 @@ def make_family(engine, last_data: datetime | None = NOW - timedelta(minutes=5),
 
 
 def add_activity(conn, device_id: uuid.UUID, at: datetime) -> None:
+    """Someone unlocked the phone: activity (app/activity.py)."""
     conn.execute(
-        text("INSERT INTO device_events (device_id, sensor, recorded_at, value) VALUES (:d, 'screen', :t, 'on')"),
+        text("INSERT INTO device_events (device_id, sensor, recorded_at, value) VALUES (:d, 'screen', :t, 'unlocked')"),
         {"d": device_id, "t": at},
     )
 

@@ -131,7 +131,7 @@ def test_acknowledge_page(migrated_db, notifiers):
 
     page = client.get(path)
     assert page.status_code == 200
-    assert "no steps, screen use or walking since 9:05 am" in page.text
+    assert "no steps, phone use or walking since 9:05 am" in page.text
     assert client.post(path).text.count("The others have been told") == 1
     assert "Already in hand" in client.post(path).text
     assert "already checking" in client.get(path).text

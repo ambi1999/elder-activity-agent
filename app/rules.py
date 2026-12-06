@@ -11,8 +11,9 @@ Two rules:
   activity for ``inactive_hours``. Only what the phone has reported counts, so a
   phone that is slow to upload never causes an inactivity alert by itself.
 
-Activity means: steps increasing, the screen turning on or off, or the phone
-detecting walking, running or cycling.
+Activity means: steps increasing, the phone being unlocked or picked up with the
+screen on, or the phone detecting walking, running or cycling. A notification
+lighting the screen by itself doesn't count (``app/activity.py``, ADR 0041).
 """
 
 from dataclasses import dataclass

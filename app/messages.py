@@ -56,7 +56,7 @@ def template_explanation(
         start = "the start of waking hours, " if since_is_wake_start else ""
         return (
             f"{person}'s phone is still sending data{battery_note}, but there have been no steps, "
-            f"screen use or walking since {start}{clock(since, timezone)}."
+            f"phone use or walking since {start}{clock(since, timezone)}."
         )
     return (
         f"{person}'s phone hasn't sent any data since {clock(since, timezone)}. It may be switched off, "

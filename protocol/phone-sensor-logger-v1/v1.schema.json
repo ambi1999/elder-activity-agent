@@ -82,7 +82,7 @@
           "if": { "properties": { "sensor": { "const": "screen" } } },
           "then": {
             "required": ["on"],
-            "properties": { "on": { "type": "boolean" } }
+            "properties": { "on": { "type": "boolean" }, "unlocked": { "type": "boolean" } }
           }
         },
         {

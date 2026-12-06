@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document version** | 1.12 |
+| **Document version** | 1.13 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
-| **Date** | 2026-12-05 |
+| **Date** | 2026-12-06 |
 | **Owner** | Ambi |
 | **Structure** | Based on ISO/IEC/IEEE 29148:2018, tailored for an agile project; the same conventions as phone-sensor-logger's SRS |
 
@@ -323,7 +323,7 @@ While it is within a person's waking hours, when the data their phones have sent
 
 Priority: Must | Release: W1 | Stories: E-1 | Verification: T | Status: Implemented
 
-The service shall count as activity: steps increasing, the screen turning on or off, and the phone detecting walking, running or cycling.
+The service shall count as activity: steps increasing; the phone detecting walking, running or cycling; the phone being unlocked; and the screen turning on when the phone was unlocked within 2 minutes or moved at least `alerts.picked_up_motion` (0.8 m/s²) within a minute. The screen lighting up by itself while the phone lies still, and the screen turning off, shall not count; Detailed readings shall show them as "lit up by itself, not counted" (ADR 0041).
 
 #### EA-FR-RUL-003 Phone silent
 
@@ -1404,3 +1404,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.10 | 2026-12-05 | Transparency (ADR 0038): how it decides with "Why?" links (EA-FR-VIEW-010), Detailed readings (EA-FR-VIEW-011), plain status words (EA-FR-VIEW-012), one phone per person with Replace phone (EA-FR-HH-010) |
 | 1.11 | 2026-12-05 | Charts, This week and a demo family (ADR 0039): new EA-FR-VIEW-013 to 015, EA-FR-BRD-006 front page, EA-FR-ADM-011 demo family; why light and movement are kept (How it decides, privacy policy, terms version 2026-12-05) |
 | 1.12 | 2026-12-05 | Getting started guide with pictures (ADR 0040): new EA-FR-BRD-007; linked from the front page, Help and the invitation email |
+| 1.13 | 2026-12-06 | EA-FR-RUL-002: using the phone (unlocked, or picked up with the screen on) counts as activity; the screen lighting up by itself doesn't (ADR 0041, protocol 1.2.0) |

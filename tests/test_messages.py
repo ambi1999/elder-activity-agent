@@ -24,7 +24,7 @@ def test_inactivity_template_states_facts():
     text = messages.template_explanation(INACTIVITY, "Mum", local(9, 5), TZ, False, 0.58)
     assert text == (
         "Mum's phone is still sending data (battery 58%), but there have been no steps, "
-        "screen use or walking since 9:05 am."
+        "phone use or walking since 9:05 am."
     )
     assert "start of waking hours" in messages.template_explanation(INACTIVITY, "Mum", local(8), TZ, True, None)
 

@@ -15,7 +15,7 @@ Times are UTC unless a description says otherwise; the web app shows them in eac
 | [alert_deliveries](#alert-deliveries) | Every message for an alert: sent, deferred (quiet time) or failed. Used to resend and retry. |
 | [alert_settings](#alert-settings) | When to raise alerts for one person. A person without a row uses the defaults in config/settings.toml. |
 | [alerts](#alerts) | One row per alert, from open through acknowledged to resolved. At most one unresolved alert per person and rule. |
-| [device_events](#device-events) | Changes reported by a phone: the screen turning on or off, and the kind of activity it detects. |
+| [device_events](#device-events) | Changes reported by a phone: the screen turning on or off, the phone being unlocked, and the kind of activity it detects. |
 | [devices](#devices) | A phone that sends data, linked to one person. Only a hash of its token is stored (ADR 0011). |
 | [households](#households) | A family or care group. Everything else (people, phones, contacts, members) belongs to one household. |
 | [ingested_batches](#ingested-batches) | Batches already processed, so a batch a phone sends twice is stored once (EA-FR-ING-005). |
@@ -108,14 +108,14 @@ One row per alert, from open through acknowledged to resolved. At most one unres
 
 ## device_events
 
-Changes reported by a phone: the screen turning on or off, and the kind of activity it detects.
+Changes reported by a phone: the screen turning on or off, the phone being unlocked, and the kind of activity it detects.
 
 | Column | Type | Required | Description |
 |---|---|---|---|
 | `device_id` | uuid | yes | The phone that reported the change. |
 | `sensor` | text | yes | screen or activity. |
 | `recorded_at` | timestamp with time zone | yes | When the change happened. |
-| `value` | text | yes | For screen: on or off. For activity: still, walking, running, on_bicycle, in_vehicle, tilting or unknown. |
+| `value` | text | yes | For screen: on, off or unlocked (someone got past the lock screen; phones from 0.7.3). For activity: still, walking, running, on_bicycle, in_vehicle, tilting or unknown. |
 | `confidence` | smallint | no | For activity: how sure the phone was, 0 to 100. Empty for screen. |
 
 ## devices

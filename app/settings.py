@@ -114,6 +114,7 @@ class AlertSettings(_Section):
     default_waking_to: time
     default_inactive_hours: int = Field(ge=1, le=12)
     default_silent_hours: int = Field(ge=1, le=48)
+    picked_up_motion: float = Field(ge=0.1, le=5.0)
     resend_after_minutes: int = Field(ge=15, le=720)
     max_resends: int = Field(ge=0, le=10)
     link_expiry_minutes: int = Field(ge=5, le=1440)
