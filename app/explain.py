@@ -60,7 +60,7 @@ class Facts:
 def _facts_text(finding: Finding, facts: Facts) -> str:
     lines = []
     if finding.rule == INACTIVITY:
-        lines.append(f"- No steps, screen use or walking since {facts.since_local} (alert after {facts.hours} hours).")
+        lines.append(f"- No steps, phone use or walking since {facts.since_local} (alert after {facts.hours} hours).")
         lines.append(f"- The phone is still sending data; last data {facts.minutes_since_data} minutes ago.")
     else:
         lines.append(f"- The phone has sent no data since {facts.since_local} (alert after {facts.hours} hours).")

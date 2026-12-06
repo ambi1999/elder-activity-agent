@@ -12,11 +12,13 @@
   <p>Any of these, from {{ who }}'s phone:</p>
   <ul>
     <li><b>Steps</b>: the phone's step counter goes up.</li>
-    <li><b>Screen</b>: the screen turns on or off, for example to check the time or answer a call.</li>
+    <li><b>Using the phone</b>: the phone is unlocked, or picked up with the screen on, for example to check the
+      time or answer a call.</li>
     <li><b>Moving about</b>: the phone senses {{ active_types | join(", ") }}.</li>
   </ul>
-  <p>These <b>don't</b> count: the room getting lighter or darker, the phone being in a vehicle, small movements
-    of the phone, and charging. On their own they don't show that someone is up and about: daylight brightens a
+  <p>These <b>don't</b> count: the screen lighting up by itself while the phone lies still (a message or
+    notification can do that while nobody sees it), the room getting lighter or darker, the phone being in a
+    vehicle, small movements of the phone, and charging. On their own they don't show that someone is up and about: daylight brightens a
     room whether anyone is up, and a phone in a pocket reads dark all day.</p>
   <p>Light and movement are still recorded, for 7 days, and shown in Detailed readings: a later version will use
     them, with the times above, to learn {{ who }}'s usual waking and bedtimes, so it can tell you when a night or

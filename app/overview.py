@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from app import alerts, rules
+from app import activity, alerts, rules
 from app.access import AlertView, VisiblePerson
 from app.messages import clock
 from app.settings import Settings
@@ -62,7 +62,7 @@ class Day:
 
     day: date
     steps_by_hour: list[int]  # 24 values, local hours 0 to 23
-    active_hours: int  # hours with any steps, screen use or walking
+    active_hours: int  # hours with any steps, phone use or walking
 
     @property
     def steps(self) -> int:
@@ -211,7 +211,7 @@ def day_activity(conn: Connection, person: VisiblePerson, day: date) -> Day:
         "end": end,
         # Readings before the day starts, so the first step count of the day has one to compare with.
         "lookback": start - timedelta(hours=6),
-        "types": list(rules.ACTIVE_TYPES),
+        **activity.params(),
     }
     steps = conn.execute(
         text("""
@@ -230,13 +230,13 @@ def day_activity(conn: Connection, person: VisiblePerson, day: date) -> Day:
         params,
     ).all()
     other = conn.execute(
-        text("""
-            SELECT DISTINCT extract(hour FROM recorded_at AT TIME ZONE :tz)::int AS hour
-            FROM device_events
-            WHERE device_id IN (SELECT id FROM devices WHERE person_id = :person AND status <> 'pending')
-              AND recorded_at >= :start AND recorded_at < :end
-              AND (sensor = 'screen' OR (sensor = 'activity' AND value = ANY(:types)))
-        """),
+        text(f"""
+            SELECT DISTINCT extract(hour FROM e.recorded_at AT TIME ZONE :tz)::int AS hour
+            FROM device_events e
+            WHERE e.device_id IN (SELECT id FROM devices WHERE person_id = :person AND status <> 'pending')
+              AND e.recorded_at >= :start AND e.recorded_at < :end
+              AND {activity.COUNTED_EVENT}
+        """),  # noqa: S608 - a constant SQL fragment (app.activity); values are bound
         params,
     ).all()
     by_hour = [0] * 24

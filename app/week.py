@@ -1,7 +1,7 @@
 """A person's last 7 days at a glance: steps, active hours, getting up, bedtime and waking in the night (ADR 0039).
 
-"Activity" is exactly what the alert rules count (``app.rules``): steps, the screen turning on
-or off, and the phone sensing walking, running or cycling. From those moments:
+"Activity" is exactly what the alert rules count (``app.activity``): steps, the phone being
+unlocked or picked up, and the phone sensing walking, running or cycling. From those moments:
 
 - **Went to bed**: the end of the first spell of activity after 7 pm that is followed by at
   least 90 quiet minutes.
@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from app import rules
+from app import activity
 from app.access import VisiblePerson
 from app.overview import DAYS_SHOWN, day_activity, day_label, local_day_bounds, today
 
@@ -98,7 +98,7 @@ def night(moments: list[datetime], day: date, zone: ZoneInfo) -> Night:
 def _moments(conn: Connection, person: VisiblePerson, start: datetime, end: datetime) -> list[datetime]:
     """Every moment of activity from ``start`` to ``end``, oldest first (the same test as the alert rules)."""
     rows = conn.execute(
-        text("""
+        text(f"""
             WITH phones AS (SELECT id FROM devices WHERE person_id = :person AND status <> 'pending'),
             steps AS (
                 SELECT recorded_at,
@@ -109,17 +109,17 @@ def _moments(conn: Connection, person: VisiblePerson, start: datetime, end: date
             )
             SELECT recorded_at FROM steps WHERE delta > 0 AND recorded_at >= :start
             UNION ALL
-            SELECT recorded_at FROM device_events
-            WHERE device_id IN (SELECT id FROM phones) AND recorded_at >= :start AND recorded_at < :end
-              AND (sensor = 'screen' OR (sensor = 'activity' AND value = ANY(:types)))
+            SELECT e.recorded_at FROM device_events e
+            WHERE e.device_id IN (SELECT id FROM phones) AND e.recorded_at >= :start AND e.recorded_at < :end
+              AND {activity.COUNTED_EVENT}
             ORDER BY 1
-        """),
+        """),  # noqa: S608 - a constant SQL fragment (app.activity); values are bound
         {
             "person": person.id,
             "start": start,
             "end": end,
             "lookback": start - timedelta(hours=6),
-            "types": list(rules.ACTIVE_TYPES),
+            **activity.params(),
         },
     ).all()
     return [row[0] for row in rows]

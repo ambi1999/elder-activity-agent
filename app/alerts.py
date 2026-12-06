@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
-from app import contacts, explain, messages, rules
+from app import activity, contacts, explain, messages, rules
 from app.contacts import Contact
 from app.devices import hash_token
 from app.notifiers import Notifier
@@ -155,7 +155,7 @@ def snapshot(conn: Connection, person: Person, timing: rules.AlertTiming, now: d
     params: dict[str, Any] = {"person": person.id, "after": now - LOOKBACK}
     row = (
         conn.execute(
-            text("""
+            text(f"""
                 WITH phones AS (
                     SELECT id, last_seen_at FROM devices WHERE person_id = :person AND status = 'active'
                 ),
@@ -170,18 +170,18 @@ def snapshot(conn: Connection, person: Person, timing: rules.AlertTiming, now: d
                     (SELECT max(last_seen_at) FROM phones) AS last_data_at,
                     GREATEST(
                         (SELECT max(recorded_at) FROM steps WHERE delta > 0),
-                        (SELECT max(recorded_at) FROM device_events
-                          WHERE device_id IN (SELECT id FROM phones) AND recorded_at > :after
-                            AND (sensor = 'screen' OR (sensor = 'activity' AND value = ANY(:active_types))))
+                        (SELECT max(e.recorded_at) FROM device_events e
+                          WHERE e.device_id IN (SELECT id FROM phones) AND e.recorded_at > :after
+                            AND {activity.COUNTED_EVENT})
                     ) AS last_activity_at,
                     (SELECT battery_level FROM minute_summary
                       WHERE device_id IN (SELECT id FROM phones) AND battery_at IS NOT NULL
                       ORDER BY battery_at DESC LIMIT 1) AS battery,
                     (SELECT sum(delta) FROM steps WHERE delta > 0 AND recorded_at >= :midnight) AS steps_today
-            """),
+            """),  # noqa: S608 - a constant SQL fragment (app.activity); values are bound
             {
                 **params,
-                "active_types": list(rules.ACTIVE_TYPES),
+                **activity.params(),
                 "midnight": datetime.combine(
                     now.astimezone(ZoneInfo(person.timezone)).date(), time(), ZoneInfo(person.timezone)
                 ),

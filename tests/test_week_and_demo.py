@@ -119,7 +119,7 @@ def test_charts_this_week_and_the_overview_sparkline(migrated_db, boss):
     sign_in(client, migrated_db, boss)
     mum = people["Mum"].id
     readings = client.get(f"/people/{mum}/readings").text
-    for title in ["Through the day", "Steps", "Screen turned on", "Moving about", "Light", "Movement", "Battery"]:
+    for title in ["Through the day", "Steps", "Phone used", "Moving about", "Light", "Movement", "Battery"]:
         assert title in readings, title
     page = client.get(f"/people/{mum}/week")
     assert page.status_code == 200

@@ -52,6 +52,7 @@ This folder records the significant design decisions for the Elder Activity Agen
 | [0038](0038-show-families-how-it-decides.md) | Show families how it decides, every reading, and one phone per person | Accepted |
 | [0039](0039-charts-week-demo-and-front-page.md) | Charts of every sensor, This week, a demo family and a front page | Accepted |
 | [0040](0040-getting-started-guide.md) | A getting started guide with pictures | Accepted |
+| [0041](0041-using-the-phone-not-the-screen-lighting-up.md) | Using the phone counts as activity, not the screen lighting up | Accepted |
 
 ## Template for new records
 

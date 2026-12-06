@@ -91,13 +91,19 @@ accepted_sensors = ["steps_total", "light_lux", "battery", "screen", "activity",
 default_waking_from = "08:00"
 default_waking_to = "21:00"
 
-# Alert if there has been no activity (steps, screen use, walking) for this
+# Alert if there has been no activity (steps, phone use, walking) for this
 # long during waking hours, while the phone is still sending. Allowed: 1 to 12.
 default_inactive_hours = 4
 
 # Alert if the phone has sent nothing for this long, worded as a phone
 # problem, not a concern about the person. Allowed: 1 to 48.
 default_silent_hours = 6
+
+# The screen turning on counts as activity only if the phone was unlocked, or
+# moved at least this much (the strongest movement in a minute, in m/s²) within a
+# minute of it: someone picked it up. A notification lighting the screen of a
+# phone lying still doesn't count (ADR 0041). Allowed: 0.1 to 5.0.
+picked_up_motion = 0.8
 
 # Repeat an alert nobody has acknowledged after this many minutes, at most
 # max_resends times. Allowed: 15 to 720 minutes; 0 to 10 repeats.

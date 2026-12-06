@@ -1,10 +1,11 @@
 """Every sensor, hour by hour and minute by minute, for the Detailed readings page (ADR 0038).
 
 Families see what the phone actually sent, in plain words, so they can see why
-a person shows as active or not. Only what the person agreed to share on their
-phone is stored (the "activity" profile: steps, light, battery, screen, activity
-and motion; never location), so nothing here is new to the family, only more
-detailed. Every phone the person has had counts, as on the Today page.
+a person shows as active or not. The screen lighting up by itself, such as for a
+notification while the phone lies still, is shown but not counted (ADR 0041).
+Only what the person agreed to share on their phone is stored (the "activity"
+profile: steps, light, battery, screen, activity and motion; never location), so
+nothing here is new to the family, only more detailed. Every phone the person has had counts, as on the Today page.
 """
 
 import math
@@ -17,7 +18,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from app import rules
+from app import activity, rules
 from app.access import VisiblePerson
 from app.overview import local_day_bounds
 
@@ -65,7 +66,9 @@ class Row:
 
     start: datetime  # in the person's time zone
     steps: int = 0
-    screen_on: int = 0  # times the screen turned on
+    screen_on: int = 0  # times the screen turned on and someone used the phone (counted, app.activity)
+    screen_lit: int = 0  # times it lit up by itself, such as for a notification (not counted)
+    unlocked: int = 0  # times the phone was unlocked (phones from 0.7.3)
     screen_off: int = 0
     sensed: Counter[str] = field(default_factory=Counter)  # activity types the phone reported, and how often
     light: float | None = None  # average lux
@@ -76,14 +79,15 @@ class Row:
 
     @property
     def active(self) -> bool:
-        """Whether this period counts as activity, exactly as the alert rules decide (app/rules.py)."""
+        """Whether this period counts as activity, exactly as the alert rules decide (app/activity.py)."""
         walked = any(kind in rules.ACTIVE_TYPES for kind in self.sensed)
-        return self.steps > 0 or self.screen_on > 0 or self.screen_off > 0 or walked
+        return self.steps > 0 or self.screen_on > 0 or self.unlocked > 0 or walked
 
     @property
     def has_data(self) -> bool:
         """Whether the phone sent anything for this period."""
-        return self.readings > 0 or self.steps > 0 or self.screen_on + self.screen_off > 0 or bool(self.sensed)
+        screen = self.screen_on + self.screen_lit + self.unlocked + self.screen_off
+        return self.readings > 0 or self.steps > 0 or screen > 0 or bool(self.sensed)
 
     @property
     def sensed_words(self) -> str:
@@ -99,6 +103,12 @@ class Row:
     def motion_words(self) -> str:
         """The movement level in words."""
         return motion_words(self.motion)
+
+
+def screen_words(row: Row) -> str:
+    """The screen for one period in words: "2", "2, and 3 lit up by itself", or "0" (Detailed readings)."""
+    lit = f", and {row.screen_lit} lit up by itself" if row.screen_lit else ""
+    return f"{row.screen_on}{lit}"
 
 
 def _rows(conn: Connection, person: VisiblePerson, start: datetime, end: datetime, unit: str) -> list[Row]:
@@ -133,24 +143,28 @@ def _rows(conn: Connection, person: VisiblePerson, start: datetime, end: datetim
         row(r.at).steps += int(r.steps)
 
     events = conn.execute(
-        text("""
-            SELECT date_trunc(:unit, recorded_at AT TIME ZONE :tz) AS at, sensor, value, count(*) AS n
-            FROM device_events
-            WHERE device_id IN (SELECT id FROM devices WHERE person_id = :person AND status <> 'pending')
-                  AND recorded_at >= :start AND recorded_at < :end
-            GROUP BY 1, 2, 3
-        """),
-        params,
+        text(f"""
+            SELECT date_trunc(:unit, e.recorded_at AT TIME ZONE :tz) AS at, e.sensor, e.value,
+                   {activity.COUNTED_EVENT} AS counted, count(*) AS n
+            FROM device_events e
+            WHERE e.device_id IN (SELECT id FROM devices WHERE person_id = :person AND status <> 'pending')
+                  AND e.recorded_at >= :start AND e.recorded_at < :end
+            GROUP BY 1, 2, 3, 4
+        """),  # noqa: S608 - a constant SQL fragment (app.activity); values are bound
+        {**params, **activity.params()},
     ).all()
     for r in events:
         target = row(r.at)
-        if r.sensor == "screen":
-            if r.value == "on":
-                target.screen_on += r.n
-            else:
-                target.screen_off += r.n
-        else:
+        if r.sensor != "screen":
             target.sensed[r.value] += r.n
+        elif r.value == "unlocked":
+            target.unlocked += r.n
+        elif r.value == "on" and r.counted:
+            target.screen_on += r.n
+        elif r.value == "on":
+            target.screen_lit += r.n
+        else:
+            target.screen_off += r.n
 
     summaries = conn.execute(
         text("""
@@ -246,10 +260,10 @@ def day_charts(rows: list[Row]) -> list[Chart]:
             words(lambda r: f"{r.steps:,}"),
         ),
         Chart(
-            "Screen turned on",
-            "Times the screen was turned on, such as to check the time.",
+            "Phone used",
+            "Times the screen was turned on and the phone unlocked or picked up. Lit up by itself doesn't count.",
             _scaled([r.screen_on if r else 0 for r in each]),
-            words(lambda r: str(r.screen_on)),
+            words(screen_words),
         ),
         Chart(
             "Moving about",

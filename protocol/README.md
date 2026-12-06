@@ -2,7 +2,7 @@
 
 | Folder | Source | Version |
 |---|---|---|
-| `phone-sensor-logger-v1/` | phone-sensor-logger repository, `protocol/` at tag `protocol-v1.0.0` | Specification 1.0.0 |
+| `phone-sensor-logger-v1/` | phone-sensor-logger repository, `protocol/` at tag `protocol-v1.2.0` | Specification 1.2.0 |
 
 These are exact copies, not edited here. `POST /v1/readings` implements them ([ADR 0023](../docs/adr/0023-phone-sensor-logger-as-data-source.md)), and `tests/test_protocol_v1_contract.py` runs every example in `examples/manifest.json` through the endpoint, so a change in the protocol shows up as a failing test.
 

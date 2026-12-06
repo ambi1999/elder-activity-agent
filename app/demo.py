@@ -2,7 +2,8 @@
 
 The admin makes it from the admin pages and becomes its owner. It has Mum and Dad, each
 with a phone and the last 7 days of minute-by-minute readings in the same shape a real
-phone sends: steps, screen on and off, activity, light, movement and battery. Mum usually
+phone sends: steps, the screen on, unlocked and off, activity, light, movement and battery,
+and now and then the screen lit up by a message while the phone lies still. Mum usually
 wakes once a night, but five times last night; Dad has short afternoon naps. The alert
 check skips demo households (``households.demo``), and making it again replaces the
 sample data, up to the minute, so it can be shown at any time.
@@ -194,6 +195,8 @@ def _sample_day(readings: Readings, device_id: uuid.UUID, day: DayPlan, now: dat
         if moment in day.night_wakes or (awake and moment >= next_screen):
             _screen(readings, device_id, moment, rng.randint(2, 5))
             next_screen = moment + timedelta(minutes=rng.randint(35, 90))
+        elif not awake and not night_wake and minute % 97 == 0 and rng.random() < 0.3:
+            _lit(readings, device_id, moment)
         for begin, end in day.walks:
             if moment in (begin, end):
                 value = WALKING if moment == begin else STILL
@@ -202,8 +205,16 @@ def _sample_day(readings: Readings, device_id: uuid.UUID, day: DayPlan, now: dat
 
 
 def _screen(readings: Readings, device_id: uuid.UUID, moment: datetime, minutes: int) -> None:
+    """Someone used the phone: the screen on, unlocked, then off."""
     readings.events.append(_event(device_id, "screen", moment, "on", None))
+    readings.events.append(_event(device_id, "screen", moment + timedelta(seconds=4), "unlocked", None))
     readings.events.append(_event(device_id, "screen", moment + timedelta(minutes=minutes), "off", None))
+
+
+def _lit(readings: Readings, device_id: uuid.UUID, moment: datetime) -> None:
+    """A message lit the screen while nobody touched the phone: shown, but not activity (ADR 0041)."""
+    readings.events.append(_event(device_id, "screen", moment, "on", None))
+    readings.events.append(_event(device_id, "screen", moment + timedelta(seconds=10), "off", None))
 
 
 def _event(device_id: uuid.UUID, sensor: str, at: datetime, value: str, confidence: int | None) -> dict[str, Any]:

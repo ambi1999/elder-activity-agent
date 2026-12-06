@@ -14,7 +14,7 @@
 <div class="banner none">{{ icon.badge("none", s.words, true) }}<p>No phone is connected for {{ person.display_name }} yet.</p>
   {% if person.can_change %}<a class="btn" href="/people/{{ person.id }}/phones/add">Add a phone</a>{% endif %}</div>
 {% else %}
-<div class="banner green">{{ icon.badge("green", s.words, true) }}<p>{% if last_active %}Last active {{ last_active }}.{% else %}{{ person.display_name }}'s phone is connected, but hasn't shown any activity yet (steps, screen use or walking).{% endif %}
+<div class="banner green">{{ icon.badge("green", s.words, true) }}<p>{% if last_active %}Last active {{ last_active }}.{% else %}{{ person.display_name }}'s phone is connected, but hasn't shown any activity yet (steps, phone use or walking).{% endif %}
   <a class="why" href="/people/{{ person.id }}/how-it-works">Why?</a></p></div>
 {% endif %}
 

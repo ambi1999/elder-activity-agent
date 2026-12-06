@@ -91,6 +91,9 @@ def _screen(item: dict[str, Any], at: datetime) -> Event:
     on = item.get("on")
     if not isinstance(on, bool):
         raise InvalidItem("screen needs on true or false")
+    # Since protocol 1.2.0, "unlocked": someone got past the lock screen (ADR 0041).
+    if on and item.get("unlocked") is True:
+        return Event(SCREEN, at, "unlocked")
     return Event(SCREEN, at, "on" if on else "off")
 
 

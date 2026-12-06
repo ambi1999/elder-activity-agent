@@ -12,7 +12,7 @@ from datetime import datetime
 STEPS = "steps_total"  # running step count; resets at the start of a session or on reboot
 LIGHT = "light_lux"  # ambient light in lux
 BATTERY = "battery"  # level 0-1, plus whether the phone is charging
-SCREEN = "screen"  # screen turned on or off
+SCREEN = "screen"  # screen turned on or off, or the phone unlocked
 ACTIVITY = "activity"  # still, walking, running, ... from activity recognition
 MOTION = "motion"  # acceleration without gravity, in m/s²
 
@@ -41,7 +41,7 @@ class Event:
     Attributes:
         sensor: SCREEN or ACTIVITY.
         at: When it happened, in UTC.
-        value: "on"/"off" for the screen; the activity type, e.g. "walking".
+        value: "on", "off" or "unlocked" for the screen; the activity type, e.g. "walking".
         confidence: For activity only, 0-100 when the phone reports it.
     """
 

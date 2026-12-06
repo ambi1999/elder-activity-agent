@@ -21,14 +21,14 @@
 <table><caption class="sr-only">{{ caption }}</caption>
   <thead><tr>
     <th scope="col">{{ "Time" if fmt == "%-I:%M %p" else "Hour" }}</th><th scope="col">Active?</th><th scope="col">Steps</th>
-    <th scope="col">Screen on</th><th scope="col">Phone sensed</th><th scope="col">Light</th>
+    <th scope="col">Phone used</th><th scope="col">Phone sensed</th><th scope="col">Light</th>
     <th scope="col">Movement</th><th scope="col">Battery</th>
   </tr></thead>
   <tbody>{% for r in rows %}<tr>
     <th scope="row">{{ r.start.strftime(fmt) | lower }}</th>
     <td>{{ "Yes" if r.active else "No" }}</td>
     <td>{{ "{:,}".format(r.steps) if r.steps else "–" }}</td>
-    <td>{{ r.screen_on or "–" }}</td>
+    <td>{% if r.screen_on or r.screen_lit %}{{ r.screen_on }}{% if r.screen_lit %} <small>+ {{ r.screen_lit }} lit up by itself, not counted</small>{% endif %}{% else %}–{% endif %}</td>
     <td>{{ r.sensed_words or "–" }}</td>
     <td>{% if r.light is not none %}{{ r.light_words }} <small>({{ r.light | round | int }} lux)</small>{% else %}–{% endif %}</td>
     <td>{{ r.motion_words or "–" }}</td>
@@ -55,9 +55,9 @@
 <h2>What the columns mean</h2>
 <div class="card">
   <ul>
-    <li><b>Active?</b> Yes if there were steps, the screen turned on or off, or the phone sensed walking, running or cycling. This is the same test the alerts use.</li>
+    <li><b>Active?</b> Yes if there were steps, the phone was used (unlocked, or picked up with the screen on), or the phone sensed walking, running or cycling. This is the same test the alerts use.</li>
     <li><b>Steps</b>: from the phone's step counter, so only while the phone is carried.</li>
-    <li><b>Screen on</b>: how many times the screen was turned on.</li>
+    <li><b>Phone used</b>: how many times the screen was turned on and the phone was unlocked or picked up. <b>Lit up by itself</b> means the screen came on while the phone lay still and wasn't unlocked, as a message or notification can do. It doesn't count: it doesn't show anyone saw it.</li>
     <li><b>Phone sensed</b>: what Android's activity recognition reported, such as still, walking or in a vehicle.</li>
     <li><b>Light</b>: the room light at the phone. Dark is under {{ thresholds.dark | int }} lux (a dark room, or the phone in a bag or pocket), dim under {{ thresholds.dim | int }}, bright above. A light reading at night isn't a concern by itself.</li>
     <li><b>Movement</b>: how much the phone itself moved. Still means lying flat, small movements means being held or nudged, moving means carried about.</li>

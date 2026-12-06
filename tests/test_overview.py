@@ -99,9 +99,12 @@ def test_steps_by_local_hour_and_active_hours(migrated_db):
                 """),
                 {"d": device_id, "t": at, "n": total},
             )
-        # Screen use at 6 am counts as an active hour, though there were no steps then.
+        # Unlocking the phone at 6 am counts as an active hour, though there were no steps then.
         conn.execute(
-            text("INSERT INTO device_events (device_id, sensor, recorded_at, value) VALUES (:d, 'screen', :t, 'on')"),
+            text(
+                "INSERT INTO device_events (device_id, sensor, recorded_at, value) "
+                "VALUES (:d, 'screen', :t, 'unlocked')"
+            ),
             {"d": device_id, "t": local(6, 30)},
         )
     person = replace(PERSON, id=person_id)
