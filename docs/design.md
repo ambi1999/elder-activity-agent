@@ -37,8 +37,10 @@ accent = "#0A6B74"                    # teal, assumed; 6.2:1 on white
 | `--color-ok` | `#2E7D32` | "All looks normal" |
 | `--color-warn-text`, `--color-warn-bg` | `#8A5300`, `#FFF4E0` | Alerts (darker than the usual amber, which fails contrast) |
 | `--color-surface`, `--color-text` | `#F6F8FB`, `#1B2430` | Page background and body text |
-| `--font-body` | the phone's system font | Readable, fast, no download |
+| `--font-body` | Inter in the clear, big and navy looks (ADR 0042); the phone's font in classic | 17 px body text, nothing under 14 px |
 | `--radius`, `--tap-target` | `12px`, `48px` | Cards and buttons; every control at least 48 px |
+
+Four looks (ADR 0042) change these tokens in small stylesheets over `app.css`: clear (default), big text, navy and classic. Use the tokens, never fixed colours, so every look works.
 
 Status colours are fixed and separate from the brand, so an alert never looks like decoration and a rebrand can't weaken it. A dark theme is derived from the same tokens (`prefers-color-scheme`).
 

@@ -15,6 +15,7 @@ Pages:
     GET  /alerts                open and recent alerts
     GET  /alerts/{id}           one alert;           POST /alerts/{id}/ack  "I'm checking" (story E-3)
     GET  /settings, /help, /about
+    POST /settings/look         choose how the web app looks (ADR 0042)
     GET  /terms, /privacy       the terms and privacy policy (public)
     GET  /guide                 getting started, with pictures (public, ADR 0040)
     GET  /agree                 agree to them before using the app;  POST records it (ADR 0033)
@@ -38,7 +39,7 @@ from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import access, admin, alerts, auth, db, devices, legal, messages, overview, rate_limit, rules
+from app import access, admin, alerts, auth, db, devices, legal, looks, messages, overview, rate_limit, rules
 from app.alert_routes import get_notifiers
 from app.brand import get_brand, tokens_css
 from app.settings import Settings, get_settings
@@ -153,6 +154,8 @@ def render(
         "is_admin": session is not None and admin.is_admin(session.user.email),
         "tab": None,
         "up": None,
+        # The look's stylesheets, added after app.css (ADR 0042).
+        "look": looks.for_session(session),
         # The phone app, for a visitor who should be installing it instead (sign-in page, setup links).
         "sensor_app": {"name": pairing.android_app_name, "url": pairing.sensor_app_url},
         **context,
@@ -493,7 +496,29 @@ def settings_page(request: Request) -> Response:
         return go("/signin")
     with db.get_engine().connect() as conn:
         people = access.people_for(conn, session.user.id)
-    return render(request, "settings.html", {"title": "Settings", "tab": "settings", "people": people}, session)
+    context = {
+        "title": "Settings",
+        "tab": "settings",
+        "people": people,
+        "looks": list(looks.LOOKS.values()),
+        "saved": request.query_params.get("done") == "look",
+    }
+    return render(request, "settings.html", context, session)
+
+
+@router.post("/settings/look", include_in_schema=False)
+def look_save(request: Request, csrf: str = Form(""), look: str = Form("")) -> Response:
+    """Save how the web app looks for this user (ADR 0042)."""
+    session = session_for(request)
+    if session is None:
+        return go("/signin")
+    if not (same_site(request) and auth.csrf_matches(session, csrf)):
+        return refused(request, session)
+    if look not in looks.LOOKS:
+        return go("/settings")
+    with db.get_engine().begin() as conn:
+        auth.set_look(conn, session.user.id, look)
+    return go("/settings?done=look#look")
 
 
 @router.get("/help", response_class=HTMLResponse, include_in_schema=False)

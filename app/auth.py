@@ -51,6 +51,7 @@ class Session:
     csrf_token: str
     signed_in_at: datetime | None = None  # admin pages need a recent sign-in (app/admin.py)
     terms_version: str | None = None  # the terms the user agreed to (app/legal.py)
+    look: str | None = None  # the look they chose in Settings, or None for the site's (app/looks.py)
 
 
 @dataclass(frozen=True)
@@ -325,13 +326,18 @@ def find_session(conn: Connection, session_id: str, now: datetime) -> Session | 
         return None
     row = conn.execute(
         text("""
-            SELECT u.id, u.email, u.display_name, s.csrf_token, s.created_at, u.terms_version
+            SELECT u.id, u.email, u.display_name, s.csrf_token, s.created_at, u.terms_version, u.look
             FROM sessions s JOIN users u ON u.id = s.user_id
             WHERE s.id_hash = :hash AND s.expires_at > :now
         """),
         {"hash": hash_token(session_id), "now": now},
     ).first()
-    return Session(User(row[0], row[1], row[2]), row[3], row[4], row[5]) if row else None
+    return Session(User(row[0], row[1], row[2]), row[3], row[4], row[5], row[6]) if row else None
+
+
+def set_look(conn: Connection, user_id: uuid.UUID, look: str | None) -> None:
+    """Save the look a user chose in Settings (``app.looks``); None goes back to the site's."""
+    conn.execute(text("UPDATE users SET look = :look WHERE id = :id"), {"look": look, "id": user_id})
 
 
 def end_session(conn: Connection, session_id: str) -> None:

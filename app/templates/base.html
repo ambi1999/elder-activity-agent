@@ -13,6 +13,8 @@
 <link rel="apple-touch-icon" href="/static/icon-192.png">
 <link rel="stylesheet" href="/brand/tokens.css">
 <link rel="stylesheet" href="/static/app.css">
+{% for sheet in look.stylesheets %}<link rel="stylesheet" href="/static/{{ sheet }}">
+{% endfor %}
 <script src="/static/app.js" defer></script>
 </head>
 <body>
