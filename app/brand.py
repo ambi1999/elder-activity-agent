@@ -24,6 +24,7 @@ COLOUR = r"^#[0-9A-Fa-f]{6}$"
 # Fixed backgrounds from app/static/app.css that brand colours must stand out against.
 WHITE, SURFACE = "#FFFFFF", "#F6F8FB"
 DARK_CARD, DARK_SURFACE = "#172231", "#111A25"
+NAVY_TEXT = "#0B1F3A"  # text on buttons in dark mode (look-clear.css --on-accent)
 
 
 class BrandError(RuntimeError):
@@ -129,9 +130,11 @@ def contrast_problems(colours: Colours) -> list[str]:
         (colours.primary, WHITE, 4.5, "colours.primary text on white"),
         (colours.accent, WHITE, 4.5, "colours.accent links on white cards"),
         (colours.accent, SURFACE, 4.5, "colours.accent links on the page background"),
+        ("#FFFFFF", colours.accent, 4.5, "white text on colours.accent (buttons in the clear look, ADR 0042)"),
         ("#FFFFFF", colours.primary_dark, 4.5, "white text on colours.primary_dark"),
         (colours.accent_dark, DARK_CARD, 4.5, "colours.accent_dark links on dark cards"),
         (colours.accent_dark, DARK_SURFACE, 4.5, "colours.accent_dark links on the dark background"),
+        (NAVY_TEXT, colours.accent_dark, 4.5, "navy text on colours.accent_dark (buttons in dark mode)"),
     ]
     return [
         f"{what}: {contrast(fg, bg):.2f}:1, needs {need}:1" for fg, bg, need, what in pairs if contrast(fg, bg) < need

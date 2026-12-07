@@ -152,6 +152,7 @@ class WebSettings(_Section):
     signin_code_attempts: int = Field(ge=3, le=10)
     overview_refresh_seconds: int = Field(ge=15, le=600)
     invite_link_hours: int = Field(ge=1, le=168)
+    look: Literal["clear", "big", "navy", "classic"] = "clear"
 
     @property
     def session_length(self) -> timedelta:

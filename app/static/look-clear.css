@@ -1,0 +1,50 @@
+/* Look "clear" (ADR 0042), the default: loaded after app.css, which is the "classic" look.
+   Inter, 17 px body text and nothing under 14 px, navy text, secondary text at 9:1,
+   teal buttons, a solid current tab, 2 px borders on status banners and inputs.
+   look-big.css and look-navy.css build on this file. */
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/static/fonts/inter-regular.woff") format("woff"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/static/fonts/inter-semibold.woff") format("woff"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("/static/fonts/inter-bold.woff") format("woff"); }
+:root {
+  --on-accent: #ffffff;
+  --text: #0B1F3A; --muted: #3A4859; --line: #D5DCE4;
+  --green: #1E7B43; --green-bg: #E6F4EA; --green-line: #1E7B43;
+  --grey: #3A4859; --grey-line: #B8C2CE;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --radius: 16px; --tap: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --text: #eef2f7; --muted: #bcc6d2; --line: #34445a; --on-accent: #0B1F3A;
+    --green-line: #4f8f58; --grey: #bcc6d2; --grey-line: #34445a; }
+}
+body { font-size: 1.0625rem; line-height: 1.5; }
+.top h1 { font-size: 1.25rem; font-weight: 700; }
+.tabs a { min-height: 76px; gap: 4px; color: var(--text); font-size: .95rem; }
+.tabs a svg { width: 26px; height: 26px; }
+.tabs a[aria-current="page"] { color: var(--text); font-weight: 700; }
+.tabs a[aria-current="page"] .pill { background: var(--text); color: var(--card); } /* navy on light, white on dark */
+.pill { border-radius: 18px; padding: 4px 20px; }
+.foot { font-size: .875rem; letter-spacing: .04em; }
+.foot .notice { font-size: .9rem; }
+.menu .who { font-size: .95rem; }
+@media (min-width: 900px) {
+  .side a.nav[aria-current="page"] { background: var(--text); color: var(--card); }
+  .side a.nav[aria-current="page"] svg { color: var(--card); }
+  .side .count { font-size: .9rem; }
+}
+h2 { font-size: 1.1rem; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--text); margin: 22px 2px 8px; }
+.label { font-size: .95rem; font-weight: 600; }
+.num { font-size: 2rem; }
+.num.small { font-size: 1.25rem; }
+.small, .item small, .warntext, .field .error, .chip, .st, table, .mono { font-size: .95rem; }
+.item .grow { font-weight: 600; }
+.item .grow small { font-weight: 400; }
+.btn { border-radius: 14px; border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 1.05rem; }
+.btn.secondary { background: transparent; color: var(--accent); border-color: var(--accent); }
+.btn.danger { background: var(--red-bg); color: var(--red); border-color: var(--red); }
+.field input, .field select, .field input[type="time"] { border: 2px solid var(--grey-line); }
+.banner { padding: 14px 16px; margin: 0 0 12px; border-width: 2px; }
+.banner > b:first-child { font-size: 1.3rem; }
+.axis { font-size: .875rem; }
+.timeline li { font-size: 1rem; }
+.gnum { width: 30px; height: 30px; font-size: 1rem; }

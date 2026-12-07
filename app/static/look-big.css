@@ -1,0 +1,22 @@
+/* Look "big" (ADR 0042): "clear" with larger text, black outlines and a yellow current tab.
+   Always light, like a seniors' phone. Loaded after look-clear.css; later rules win over
+   app.css's and look-clear.css's dark-mode colours, so the phone's setting doesn't matter. */
+:root {
+  color-scheme: light;
+  --bg: #F4F1EA; --surface: #F4F1EA; --card: #ffffff; --text: #111111; --muted: #2B2B2B; --line: #111111;
+  --accent: #111111; --on-accent: #ffffff; --grey-line: #111111;
+  --red: #B3261E; --red-bg: #FDECEA; --red-line: #B3261E; --amber: #7A4A00; --amber-bg: #FFF4E0; --amber-line: #7A4A00;
+  --green: #145C30; --green-bg: #E6F4EA; --green-line: #145C30; --grey: #2B2B2B; --grey-bg: #EEF1F5;
+}
+html { font-size: 118%; }
+a { color: #111111; }
+.card, .list, .person, .gstep { border: 2px solid var(--line); }
+.item { border-bottom-width: 2px; }
+.tabs { border-top: 3px solid #111111; background: #111111; }
+.tabs a, .tabs a[aria-current="page"] { color: #ffffff; }
+.tabs a[aria-current="page"] .pill { background: #FFD23F; color: #111111; }
+@media (min-width: 900px) {
+  .side a.nav[aria-current="page"] { background: #FFD23F; color: #111111; }
+  .side a.nav[aria-current="page"] svg { color: #111111; }
+}
+.btn { border-width: 3px; }

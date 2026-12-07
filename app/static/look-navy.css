@@ -1,0 +1,17 @@
+/* Look "navy" (ADR 0042): "clear" on the brand's navy, with teal highlights. Always dark.
+   Loaded after look-clear.css; later rules win over
+   app.css's and look-clear.css's dark-mode colours, so the phone's setting doesn't matter. */
+:root {
+  color-scheme: dark;
+  --bg: #081629; --surface: #0B1F3A; --card: #12305A; --text: #ffffff; --muted: #C9D4E2; --line: #2A4670;
+  --primary: #081629; --accent: #5FC0C8; --bar: #5FC0C8; --on-accent: #0B1F3A;
+  --red: #FFB4AB; --red-bg: #3B1714; --red-line: #FFB4AB; --amber: #FFCF8A; --amber-bg: #33240B; --amber-line: #FFCF8A;
+  --green: #7EE2A8; --green-bg: #0F3A2A; --green-line: #7EE2A8; --grey: #C9D4E2; --grey-bg: #1C3557; --grey-line: #5E7798;
+}
+.top { border-bottom: 1px solid var(--line); }
+.tabs { background: #081629; }
+.tabs a[aria-current="page"] .pill { background: var(--accent); color: #0B1F3A; }
+@media (min-width: 900px) {
+  .side a.nav[aria-current="page"] { background: var(--accent); color: #0B1F3A; }
+  .side a.nav[aria-current="page"] svg { color: #0B1F3A; }
+}

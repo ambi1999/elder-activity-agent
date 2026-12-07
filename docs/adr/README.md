@@ -53,6 +53,7 @@ This folder records the significant design decisions for the Elder Activity Agen
 | [0039](0039-charts-week-demo-and-front-page.md) | Charts of every sensor, This week, a demo family and a front page | Accepted |
 | [0040](0040-getting-started-guide.md) | A getting started guide with pictures | Accepted |
 | [0041](0041-using-the-phone-not-the-screen-lighting-up.md) | Using the phone counts as activity, not the screen lighting up | Accepted |
+| [0042](0042-four-looks.md) | Four looks, chosen in Settings; "clear" by default | Accepted |
 
 ## Template for new records
 
