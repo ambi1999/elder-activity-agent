@@ -67,14 +67,15 @@ async def push_on(request: Request) -> Response:
     if not isinstance(sub, dict) or not isinstance(keys, dict):
         return _problem("No subscription from the browser.")
     level, label = body.get("level"), body.get("label")
+    if level is not None and level not in contacts.PUSH_LEVELS:
+        return _problem("Choose urgent, normal or quiet.")
     try:
         subscription = webpush.check_subscription(
             str(sub.get("endpoint", "")), str(keys.get("p256dh", "")), str(keys.get("auth", ""))
         )
-        if level is not None and level not in contacts.PUSH_LEVELS:
-            raise ValueError("Choose urgent, normal or quiet.")
-    except ValueError as err:
-        return _problem(str(err))
+    except ValueError:
+        # Fixed words, never the error's own text (CodeQL: no exception details in responses).
+        return _problem("This browser's notification details couldn't be used. Reload the page and try again.")
     with db.get_engine().begin() as conn:
         households = {p.household_id for p in access.people_for(conn, session.user.id)}
         count = contacts.turn_on_push(

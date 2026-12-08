@@ -243,7 +243,7 @@ def test_an_open_alert_fills_the_screen_with_one_button(migrated_db):
     sign_in(client, migrated_db, daughter)
     page = client.get(f"/alerts/{add_alert(migrated_db, mum)}").text
     assert 'class="alertfull red"' in page
-    assert "I&#39;m checking on Mum" in page
+    assert "I'm checking on Mum" in page
     checking = client.get(
         f"/alerts/{add_alert(migrated_db, mum, rule='phone_silent', status='acknowledged', by='Son')}"
     )
