@@ -33,14 +33,14 @@ Then delete `family-upload.b64`. Never paste the passwords or the file into chat
 
 ## 3. Build a release bundle
 
-1. For a new version (not the first): bump `versionCode` by 1 and `versionName` in `android/app/build.gradle.kts`, in a pull request.
+1. For a new version (not the first): bump `versionCode` by 1 and `versionName` in `android/app/build.gradle.kts`, in a pull request. A new version is only needed when the app itself changes (its name, icon, permissions, links, libraries); changes to the website reach the app as soon as they're deployed. 1.1.0 was one: it added the permission to show notifications.
 2. After merging, tag `main`:
 
    ```bat
    git switch main
    git pull
-   git tag family-v1.0.0
-   git push origin family-v1.0.0
+   git tag family-v1.1.0
+   git push origin family-v1.1.0
    ```
 
 3. **Actions → family-app**: open the tag's run and download **family-app-release-aab** (a ZIP holding `app-release.aab`).
@@ -73,7 +73,8 @@ Then delete `family-upload.b64`. Never paste the passwords or the file into chat
      >
      > • Today: whether all is OK, when they were last active, their steps and active hours.
      > • This week: steps, when they got up and went to bed, and how often they woke in the night.
-     > • Alerts: if there's no activity for longer than usual while they're normally awake, or their phone stops sending, you're told by email or Telegram.
+     > • Alerts: if there's no activity for longer than usual while they're normally awake, or their phone stops sending, you're told straight away by a notification on your phone (urgent, normal or quiet: you choose), and by email.
+     > • "I'm checking": tap the alert and tell the rest of the family you're on it, so not everyone rushes at once.
      > • Why? Every status shows exactly what counted. Using the phone counts (unlocking or picking it up); a message lighting up the screen doesn't.
      > • The whole family can share the looking-after.
      > • Easy to read: choose your look in Settings: Clear, Big text, Navy or Classic.
@@ -88,6 +89,14 @@ Then delete `family-upload.b64`. Never paste the passwords or the file into chat
    - **Feature graphic** (1024 × 500): [`docs/store/family-feature-1024x500.png`](../store/family-feature-1024x500.png).
    - **Phone screenshots** (2 to 8), in the Clear look: the overview, Mum's Today, This week and Detailed readings. Use the demo family (Admin → Create or refresh the demo family): no real person's data.
    - **Release notes** for the first release: "First release. See that Mum or Dad's day is going as usual, with alerts by email or Telegram if something looks unusual. By invitation: you'll get an email to sign in."
+   - **Release notes** for 1.1.0 (version code 2), which adds notifications (ADR 0043):
+
+     ```text
+     Alerts on your phone:
+     • Get a notification as soon as there's an alert. Turn it on in Settings, then Alerts on this phone.
+     • Choose Urgent (sound, stays on screen until tapped), Normal or Quiet, and send yourself a test.
+     • Tap an alert, then press "I'm checking" so the rest of the family knows.
+     ```
 5. **Countries**: Australia only, for each track.
 
 ### A review sign-in for Google
@@ -107,6 +116,7 @@ The app shows the website, so the website's data counts. Data is collected by ou
 | Personal info → Name | Yes | Account management, App functionality | No |
 | Personal info → Email address | Yes | Account management, App functionality | No |
 | Personal info → Other info | Yes: a Telegram chat, if a family member connects one for alerts | App functionality | Yes |
+| Device or other IDs | Yes: the address the phone's browser gives for notifications, if a family member turns on alerts on their phone (ADR 0043) | App functionality | Yes |
 | Health and fitness → Fitness info | Yes: the older person's activity, shown to their family | App functionality | No |
 | App activity → Other actions | Yes: alerts acknowledged, settings changed | App functionality | No |
 

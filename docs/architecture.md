@@ -213,14 +213,17 @@ flowchart TB
 
     email["Transactional email API"]
     telegram["Telegram Bot API"]
+    push["Push services<br/>(Google, Apple, Mozilla)"]
     gemini["Google Gemini API"]
 
     elder -- "protocol v1 batches<br/>(after consent on the phone)" --> system
     family -- "web app (PWA):<br/>sign in, add phone, view, settings" --> system
     system -- "sign-in links, alerts" --> email
     system -- "alerts" --> telegram
+    system -- "encrypted alerts (web push, ADR 0043)" --> push
     email --> contacts
     telegram --> contacts
+    push --> family
     system -- "explanations from summaries" --> gemini
     dev -- "deploys and operates" --> system
 ```
@@ -244,6 +247,7 @@ flowchart TB
     gemini["Gemini API"]
     email["Email API"]
     tg["Telegram Bot API"]
+    push["Push services<br/>(web push)"]
     sched["cron-job.org every 5 minutes<br/>(GitHub Actions hourly as backup)"]
 
     logger -- "HTTPS POST /v1/readings<br/>Bearer device token" --> api
@@ -254,6 +258,8 @@ flowchart TB
     api -- "HTTPS" --> gemini
     api -- "HTTPS" --> email
     api -- "HTTPS" --> tg
+    api -- "HTTPS, encrypted and signed (VAPID)" --> push
+    push -- "notification" --> browser
 ```
 
 ### 9.3 Components
@@ -272,7 +278,7 @@ flowchart LR
         rules["rules.py<br/>inactivity, phone silent"]
         lifecycle["alerts.py<br/>open, acknowledged, resolved"]
         explain["explain.py<br/>LLM with template fallback"]
-        notifiers["notifiers/<br/>Notifier: email, telegram"]
+        notifiers["notifiers.py<br/>Notifier: email, telegram, push<br/>(webpush.py encrypts and signs)"]
     end
     scope["households.py<br/>household-scoped queries"]
 
@@ -338,7 +344,7 @@ sequenceDiagram
             X->>X: Template text
         end
         X->>N: Message
-        N->>C: Email and Telegram (respecting quiet hours)
+        N->>C: Email, Telegram and phone notifications (respecting quiet hours)
     else activity resumed and alert open
         R->>D: UPDATE alert resolved
         R->>N: "Activity resumed"
@@ -388,8 +394,10 @@ erDiagram
         timestamptz pending_expires_at }
     alert_contacts { uuid id PK
         uuid household_id FK
-        text channel "email or telegram"
-        text address "email or chat id"
+        text channel "email, telegram or push"
+        text address "email, chat id or push address"
+        uuid user_id FK "push: whose phone"
+        text push_level "urgent, normal or quiet"
         timestamptz confirmed_at
         time quiet_from
         time quiet_to }
