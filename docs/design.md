@@ -51,3 +51,9 @@ Status colours are fixed and separate from the brand, so an alert never looks li
 - **Phone problems are worded as phone problems** ("the phone has stopped sending"), never as a concern about the person.
 - No jargon, no medical claims ([ADR 0002](adr/0002-wellness-not-medical-device.md)), no location ever.
 - The company appears quietly ("Made by …" on sign-in, the logo in the footer); the app's own name leads.
+
+## Forms
+
+- Fields that must be filled in have a red star after their label; forms with several fields say "* Must be filled in" once at the top. Optional fields say "(optional)" and have no star.
+- A problem is shown on its own field: a red bar beside it, a red label and border, and a message under it saying what to enter ("Enter the name of the person looked after"), linked for screen readers with `aria-invalid` and `aria-describedby`. All problems are listed at the top, each linking to its field, and the cursor goes to the first.
+- Handlers collect problems as field id → message (`app/forms.py`: `check`, `FieldError`, `problem`); templates show them with the macros in `app/templates/_form.html`.

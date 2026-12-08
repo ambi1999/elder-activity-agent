@@ -256,10 +256,8 @@ def test_a_wrong_contact_address_is_explained(migrated_db, family, notifiers):
     data = {"csrf": csrf, "name": "Neighbour", "channel": "email", "email": "neighbour@"}
     response = client.post(f"/people/{family['mum']}/contacts/add", data=data)
     assert response.status_code == 400
-    assert (
-        "doesn&#39;t look like an email address" in response.text
-        or "doesn't look like an email address" in response.text
-    )
+    assert "Enter their email address, like name@example.com." in response.text
+    assert 'id="c-email" name="email"' in response.text and 'aria-invalid="true"' in response.text
     assert notifiers["email"].sent == []
 
 

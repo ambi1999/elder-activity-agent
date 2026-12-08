@@ -334,6 +334,14 @@ def test_creating_a_family_checks_every_field(migrated_db, setup, notifiers):
         response = client.post("/admin/families/new", data={**good, field: value})
         assert response.status_code == 400, field
         assert re.search(r'class="banner red"', response.text), field
+        # Only that field is marked, its message sits under it, and the list at the top links to it.
+        assert response.text.count('aria-invalid="true"') == 1, field
+        assert f'id="f-{field}-error"' in response.text and f'href="#f-{field}"' in response.text, field
+        assert re.search(rf'id="f-{field}"[^>]*autofocus', response.text), field
+    # The message names the field that is missing, and every problem is listed at once.
+    response = client.post("/admin/families/new", data={**good, "person": "", "note": ""})
+    assert "Enter the name of the person looked after" in response.text and "Please fix these 2" in response.text
+    assert response.text.count('aria-invalid="true"') == 2
     with migrated_db.connect() as conn:
         assert admin.list_households(conn, "family 5") == []
     assert notifiers["email"].sent == []

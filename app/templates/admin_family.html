@@ -1,20 +1,28 @@
 {% extends "base.html" %}
+{% import "_form.html" as f with context %}
 {% block content %}
 {# ADR 0032: create a household, its person and its owner, who is emailed a sign-in link. #}
 <form method="post" action="/admin/families/new" novalidate>
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% if error %}<p class="banner red" role="alert">{{ error }}</p>{% endif %}
-  <div class="field"><label for="f-household">Household name</label><input id="f-household" name="household" value="{{ form.household }}" maxlength="60" required placeholder="e.g. Family 4"></div>
-  <div class="field"><label for="f-person">Person looked after</label><input id="f-person" name="person" value="{{ form.person }}" maxlength="60" required placeholder="e.g. Mum">
-    <p class="muted small">A first name or nickname is enough.</p></div>
-  <div class="field"><label for="f-tz">Where they live (timezone)</label>
-    <input id="f-tz" name="timezone" list="zones" value="{{ form.timezone }}" required autocomplete="off">
+  {{ f.summary() }}
+  {{ f.required_note() }}
+  <div class="field{{ f.bad('f-household') }}">{{ f.label('f-household', 'Household name') }}
+    <input id="f-household" name="household" value="{{ form.household }}" maxlength="60" required placeholder="e.g. Family 4"{{ f.aria('f-household') }}>{{ f.message('f-household') }}</div>
+  <div class="field{{ f.bad('f-person') }}">{{ f.label('f-person', 'Person looked after') }}
+    <input id="f-person" name="person" value="{{ form.person }}" maxlength="60" required placeholder="e.g. Mum"{{ f.aria('f-person', 'f-person-hint') }}>{{ f.message('f-person') }}
+    <p class="muted small" id="f-person-hint">A first name or nickname is enough.</p></div>
+  <div class="field{{ f.bad('f-timezone') }}">{{ f.label('f-timezone', 'Where they live (timezone)') }}
+    <input id="f-timezone" name="timezone" list="zones" value="{{ form.timezone }}" required autocomplete="off"{{ f.aria('f-timezone') }}>{{ f.message('f-timezone') }}
     <datalist id="zones">{% for z in zones %}<option value="{{ z }}">{% endfor %}</datalist></div>
-  <div class="field"><label for="f-owner">Owner's name</label><input id="f-owner" name="owner_name" value="{{ form.owner_name }}" maxlength="60" required placeholder="e.g. Daughter"></div>
-  <div class="field"><label for="f-email">Owner's email</label><input id="f-email" name="owner_email" type="email" value="{{ form.owner_email }}" maxlength="200" required>
-    <p class="muted small">They're emailed a sign-in link, and add the phone and contacts themselves.</p></div>
-  <div class="field"><label for="f-paid">Paid until (optional)</label><input id="f-paid" name="paid_until" type="date" value="{{ form.paid_until }}"></div>
-  <div class="field"><label for="f-note">Note</label><input id="f-note" name="note" value="{{ form.note }}" maxlength="500" required placeholder="e.g. pilot family, paid $5 for December"></div>
+  <div class="field{{ f.bad('f-owner_name') }}">{{ f.label('f-owner_name', "Owner's name") }}
+    <input id="f-owner_name" name="owner_name" value="{{ form.owner_name }}" maxlength="60" required placeholder="e.g. Daughter"{{ f.aria('f-owner_name') }}>{{ f.message('f-owner_name') }}</div>
+  <div class="field{{ f.bad('f-owner_email') }}">{{ f.label('f-owner_email', "Owner's email") }}
+    <input id="f-owner_email" name="owner_email" type="email" value="{{ form.owner_email }}" maxlength="200" required{{ f.aria('f-owner_email', 'f-owner_email-hint') }}>{{ f.message('f-owner_email') }}
+    <p class="muted small" id="f-owner_email-hint">They're emailed a sign-in link, and add the phone and contacts themselves.</p></div>
+  <div class="field{{ f.bad('f-paid_until') }}">{{ f.label('f-paid_until', 'Paid until (optional)', required=false) }}
+    <input id="f-paid_until" name="paid_until" type="date" value="{{ form.paid_until }}"{{ f.aria('f-paid_until') }}>{{ f.message('f-paid_until') }}</div>
+  <div class="field{{ f.bad('f-note') }}">{{ f.label('f-note', 'Note') }}
+    <input id="f-note" name="note" value="{{ form.note }}" maxlength="500" required placeholder="e.g. pilot family, paid $5 for December"{{ f.aria('f-note') }}>{{ f.message('f-note') }}</div>
   <button class="btn" type="submit">Create and invite</button>
 </form>
 {% endblock %}
