@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document version** | 1.14 |
+| **Document version** | 1.15 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
-| **Date** | 2026-12-07 |
+| **Date** | 2026-12-08 |
 | **Owner** | Ambi |
 | **Structure** | Based on ISO/IEC/IEEE 29148:2018, tailored for an agile project; the same conventions as phone-sensor-logger's SRS |
 
@@ -1266,7 +1266,7 @@ The service shall record when each review permission was given or withdrawn, and
 
 Priority: Must | Release: W1 | Stories: C3-6 | Verification: I, D | Status: Implemented
 
-The web app shall meet WCAG 2.2 AA: status by colour, icon and words; 48 px touch targets; in the default "clear" look, body text 17 px, no text under 14 px and secondary text at 7:1 contrast or more, with four looks (clear, big text, navy, classic) each user can choose in Settings (ADR 0042); visible focus; a skip link; form errors named and linked to their fields; status changes announced. Automated checks (axe-core, Lighthouse) are added in P5.
+The web app shall meet WCAG 2.2 AA: status by colour, icon and words; 48 px touch targets; in the default "clear" look, body text 17 px, no text under 14 px and secondary text at 7:1 contrast or more, with four looks (clear, big text, navy, classic) each user can choose in Settings (ADR 0042); in every form, fields that must be filled in marked with a star, and a problem shown on its own field (marked, with a message saying what to enter, the cursor on it) and listed at the top with a link to it (`app/forms.py`); visible focus; a skip link; form errors named and linked to their fields; status changes announced. Automated checks (axe-core, Lighthouse) are added in P5.
 
 #### EA-NFR-USE-002 Any phone
 
@@ -1406,3 +1406,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.12 | 2026-12-05 | Getting started guide with pictures (ADR 0040): new EA-FR-BRD-007; linked from the front page, Help and the invitation email |
 | 1.13 | 2026-12-06 | EA-FR-RUL-002: using the phone (unlocked, or picked up with the screen on) counts as activity; the screen lighting up by itself doesn't (ADR 0041, protocol 1.2.0) |
 | 1.14 | 2026-12-07 | EA-NFR-USE-001: four looks chosen in Settings, "clear" by default: Inter, larger text, stronger contrast, a solid current tab (ADR 0042) |
+| 1.15 | 2026-12-08 | EA-NFR-USE-001: every form stars the fields that must be filled in, and marks the field with a problem, with a message naming it |

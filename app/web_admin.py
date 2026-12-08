@@ -24,7 +24,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
-from app import admin, auth, db, demo, households, messages
+from app import admin, auth, db, demo, forms, households, messages
 from app.brand import get_brand
 from app.settings import get_settings
 from app.web import go, not_found, parse_id, refused, render, same_site, session_for, utc_now
@@ -139,8 +139,7 @@ def _household_page(
     session: auth.Session,
     household: admin.HouseholdRow,
     notice: str = "",
-    error: str = "",
-    status: int = 200,
+    problems: dict[str, str] | None = None,
 ) -> Response:
     with db.get_engine().connect() as conn:
         people = admin.people_in(conn, household.id)
@@ -158,9 +157,9 @@ def _household_page(
         "now": utc_now(),
         "settings": get_settings(),
         "notice": notice,
-        "error": error,
+        "problems": problems or {},
     }
-    return render(request, "admin_household.html", context, session, status=status)
+    return render(request, "admin_household.html", context, session, status=400 if problems else 200)
 
 
 def _form_refused(request: Request, session: auth.Session, csrf: str) -> Response | None:
@@ -180,11 +179,16 @@ def admin_paid_until(
     session, household = found
     if (problem := _form_refused(request, session, csrf)) is not None:
         return problem
+    problems: dict[str, str] = {}
+    forms.check(problems, "paid_until", lambda: _paid_until(paid_until))
+    forms.check(problems, "note-paid", lambda: admin.check_note(note))
+    if problems:
+        return _household_page(request, session, household, problems=problems)
     try:
         with db.get_engine().begin() as conn:
             admin.set_paid_until(conn, household, _paid_until(paid_until), note, session.user.email, utc_now())
     except ValueError as err:
-        return _household_page(request, session, household, error=str(err), status=400)
+        return _household_page(request, session, household, problems=forms.problem(err))
     return go(f"/admin/households/{household.id}?done=paid")
 
 
@@ -224,18 +228,22 @@ def _change_status(
     session, household = found
     if (problem := _form_refused(request, session, csrf)) is not None:
         return problem
-    if not confirmed:
-        error = "Tick the box to confirm: stopping means no alerts are sent for this household."
-        return _household_page(request, session, household, error=error, status=400)
     if status == admin.ACTIVE and household.left:
-        error = 'This household has left. Undo "left" first, then resume it.'
-        return _household_page(request, session, household, error=error, status=400)
+        problems = {"": 'This household has left. Undo "left" first, then resume it.'}
+        return _household_page(request, session, household, problems=problems)
+    form = "stop" if status == admin.STOPPED else "resume"
+    problems = {}
+    forms.check(problems, f"note-{form}", lambda: admin.check_note(note))
+    if not confirmed:
+        problems["confirm-stop"] = "Tick the box to confirm: stopping means no alerts are sent for this household."
+    if problems:
+        return _household_page(request, session, household, problems=problems)
     try:
         with db.get_engine().begin() as conn:
             changed = admin.set_status(conn, household, status, note, session.user.email, utc_now())
             owners = admin.owner_emails(conn, household.id)
     except ValueError as err:
-        return _household_page(request, session, household, error=str(err), status=400)
+        return _household_page(request, session, household, problems=forms.problem(err))
     if not changed:
         return go(f"/admin/households/{household.id}?done=unchanged")
     # Owners are always told: a silent stop could leave a family thinking someone is still watching.
@@ -271,16 +279,21 @@ def admin_left(
     session, household = found
     if (problem := _form_refused(request, session, csrf)) is not None:
         return problem
+    problems: dict[str, str] = {}
+    forms.check(problems, "note-left", lambda: admin.check_note(note))
     if confirm != "yes":
-        error = "Tick the box to confirm: leaving stops alerts, and the information is deleted later."
-        return _household_page(request, session, household, error=error, status=400)
+        problems["confirm-left"] = (
+            "Tick the box to confirm: leaving stops alerts, and the information is deleted later."
+        )
+    if problems:
+        return _household_page(request, session, household, problems=problems)
     settings = get_settings()
     try:
         with db.get_engine().begin() as conn:
             changed = admin.mark_left(conn, household, note, session.user.email, utc_now(), settings)
             owners = admin.owner_emails(conn, household.id)
     except ValueError as err:
-        return _household_page(request, session, household, error=str(err), status=400)
+        return _household_page(request, session, household, problems=forms.problem(err))
     if not changed:
         return go(f"/admin/households/{household.id}?done=unchanged")
     delete_on = _today() + timedelta(days=settings.privacy.delete_after_left_days)
@@ -305,7 +318,7 @@ def admin_rejoined(request: Request, household_id: str, csrf: str = Form(""), no
         with db.get_engine().begin() as conn:
             changed = admin.undo_left(conn, household, note, session.user.email, utc_now())
     except ValueError as err:
-        return _household_page(request, session, household, error=str(err), status=400)
+        return _household_page(request, session, household, problems=forms.problem(err, "note-rejoined"))
     return go(f"/admin/households/{household.id}?done={'rejoined' if changed else 'unchanged'}")
 
 
@@ -325,9 +338,12 @@ def admin_delete(
     session, household = found
     if (problem := _form_refused(request, session, csrf)) is not None:
         return problem
+    problems: dict[str, str] = {}
+    forms.check(problems, "note-delete", lambda: admin.check_note(note))
     if confirm_name.strip() != household.name:
-        error = f"Type the household's name exactly ({household.name}) to delete it."
-        return _household_page(request, session, household, error=error, status=400)
+        problems["confirm-name"] = f"Type the household's name exactly ({household.name}) to delete it."
+    if problems:
+        return _household_page(request, session, household, problems=problems)
     try:
         with db.get_engine().begin() as conn:
             owners = admin.owner_emails(conn, household.id)
@@ -335,7 +351,7 @@ def admin_delete(
                 conn, household, note, session.user.email, utc_now(), keep_users=admin.admin_emails()
             )
     except ValueError as err:
-        return _household_page(request, session, household, error=str(err), status=400)
+        return _household_page(request, session, household, problems=forms.problem(err))
     message = messages.household_deleted(get_brand().product.name, _people(household))
     for address in owners:
         background.add_task(_send, address, message)
@@ -353,13 +369,17 @@ def admin_review_signin(
     session, household = found
     if (problem := _form_refused(request, session, csrf)) is not None:
         return problem
+    problems: dict[str, str] = {}
+    forms.check(problems, "note-review", lambda: admin.check_note(note))
+    if problems:
+        return _household_page(request, session, household, problems=problems)
     try:
         with db.get_engine().begin() as conn:
             review = admin.create_review_signin(
                 conn, household, email, note, session.user.email, utc_now(), get_settings()
             )
     except ValueError as err:
-        return _household_page(request, session, household, error=str(err), status=400)
+        return _household_page(request, session, household, problems=forms.problem(err, "review-email"))
     context = {
         "title": "Sign-in for app review",
         "tab": "admin",
@@ -403,15 +423,51 @@ def _family_form(**values: str) -> dict[str, str]:
     return {**blank, **values}
 
 
+def _family_problems(form: dict[str, str]) -> dict[str, str]:
+    """What's wrong with the new-family form, by field id, in the form's order; empty if nothing."""
+    problems: dict[str, str] = {}
+    if not 1 <= len(form["household"].strip()) <= 60:
+        problems["f-household"] = "Enter the household name, up to 60 characters."
+    if not 1 <= len(form["person"].strip()) <= 60:
+        problems["f-person"] = "Enter the name of the person looked after, up to 60 characters."
+    forms.check(
+        problems,
+        "f-timezone",
+        lambda: households.check_timezone(form["timezone"].strip()),
+        "Choose where they live from the list, such as Australia/Brisbane.",
+    )
+    if not 1 <= len(form["owner_name"].strip()) <= 60:
+        problems["f-owner_name"] = "Enter the owner's name, up to 60 characters."
+    forms.check(
+        problems,
+        "f-owner_email",
+        lambda: auth.normalize_email(form["owner_email"]),
+        "Enter the owner's email address, like name@example.com.",
+    )
+    forms.check(problems, "f-paid_until", lambda: _paid_until(form["paid_until"]))
+    forms.check(problems, "f-note", lambda: admin.check_note(form["note"]))
+    return problems
+
+
+def _family_page(request: Request, session: auth.Session, form: dict[str, str], problems: dict[str, str]) -> Response:
+    context = {
+        "title": "Create a family",
+        "tab": "admin",
+        "up": "/admin",
+        "form": form,
+        "problems": problems,
+        "zones": TIMEZONES,
+    }
+    return render(request, "admin_family.html", context, session, status=400 if problems else 200)
+
+
 @router.get("/admin/families/new", response_class=HTMLResponse, include_in_schema=False)
 def admin_family_page(request: Request) -> Response:
     """The form to create a household, its person and its owner."""
     found = _admin(request)
     if isinstance(found, Response):
         return found
-    context = {"title": "Create a family", "tab": "admin", "up": "/admin", "form": _family_form(), "error": ""}
-    context["zones"] = TIMEZONES
-    return render(request, "admin_family.html", context, found)
+    return _family_page(request, found, _family_form(), {})
 
 
 @router.post("/admin/families/new", response_class=HTMLResponse, include_in_schema=False)
@@ -444,12 +500,9 @@ def admin_family_create(
         paid_until=paid_until,
         note=note,
     )
+    if problems := _family_problems(form):
+        return _family_page(request, session, form, problems)
     try:
-        names = {"household name": household.strip(), "person's name": person.strip(), "owner's name": owner_name}
-        for label, value in names.items():
-            if not 1 <= len(value.strip()) <= 60:
-                raise ValueError(f"Enter the {label}, up to 60 characters.")
-        admin.check_note(note)
         until = _paid_until(paid_until)
         with db.get_engine().begin() as conn:
             new_household = households.create_household(conn, household.strip())
@@ -463,10 +516,8 @@ def admin_family_create(
             if until is not None:
                 admin.set_paid_until(conn, row, until, note, session.user.email, now)
             signin = auth.create_signin(conn, owner, now, settings, lifetime=settings.web.invite_link_expiry)
-    except ValueError as err:
-        context = {"title": "Create a family", "tab": "admin", "up": "/admin", "form": form, "error": str(err)}
-        context["zones"] = TIMEZONES
-        return render(request, "admin_family.html", context, session, status=400)
+    except ValueError as err:  # checked above, so not expected; shown at the top
+        return _family_page(request, session, form, {"": str(err)})
     message = messages.invitation(
         get_brand().product.name,
         session.user.display_name,

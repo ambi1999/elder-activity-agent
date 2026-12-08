@@ -1,26 +1,28 @@
 {% extends "base.html" %}
+{% import "_form.html" as f with context %}
 {% block content %}
 {# Story E-5. The rules use these; nothing else decides when to alert. #}
 {% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
-{% if error %}<p class="banner red" role="alert">{{ error }}</p>{% endif %}
 {% if person.can_change %}
 <form method="post" action="/people/{{ person.id }}/alert-times">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  {{ f.summary() }}
+  {{ f.required_note() }}
   <fieldset class="field">
     <legend>Waking hours</legend>
     <p class="muted small">No-activity alerts are only sent between these times.</p>
     <div class="grid2">
-      <div><label for="waking_from">From</label><input id="waking_from" name="waking_from" type="time" value="{{ timing.waking_from.strftime('%H:%M') }}" required></div>
-      <div><label for="waking_to">To</label><input id="waking_to" name="waking_to" type="time" value="{{ timing.waking_to.strftime('%H:%M') }}" required></div>
+      <div class="field{{ f.bad('waking_from') }}">{{ f.label('waking_from', 'From') }}<input id="waking_from" name="waking_from" type="time" value="{{ timing.waking_from.strftime('%H:%M') }}" required{{ f.aria('waking_from') }}>{{ f.message('waking_from') }}</div>
+      <div class="field{{ f.bad('waking_to') }}">{{ f.label('waking_to', 'To') }}<input id="waking_to" name="waking_to" type="time" value="{{ timing.waking_to.strftime('%H:%M') }}" required{{ f.aria('waking_to') }}>{{ f.message('waking_to') }}</div>
     </div>
   </fieldset>
-  <div class="field">
-    <label for="inactive_hours">Alert after this long with no activity</label>
-    <select id="inactive_hours" name="inactive_hours">{% for h in range(1, 13) %}<option value="{{ h }}"{% if h == timing.inactive_hours %} selected{% endif %}>{{ h }} hour{{ "" if h == 1 else "s" }}</option>{% endfor %}</select>
+  <div class="field{{ f.bad('inactive_hours') }}">
+    {{ f.label('inactive_hours', 'Alert after this long with no activity') }}
+    <select id="inactive_hours" name="inactive_hours"{{ f.aria('inactive_hours') }}>{% for h in range(1, 13) %}<option value="{{ h }}"{% if h == timing.inactive_hours %} selected{% endif %}>{{ h }} hour{{ "" if h == 1 else "s" }}</option>{% endfor %}</select>{{ f.message('inactive_hours') }}
   </div>
-  <div class="field">
-    <label for="silent_hours">Alert after this long with no data from the phone</label>
-    <select id="silent_hours" name="silent_hours">{% for h in [1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48] %}<option value="{{ h }}"{% if h == timing.silent_hours %} selected{% endif %}>{{ h }} hour{{ "" if h == 1 else "s" }}</option>{% endfor %}</select>
+  <div class="field{{ f.bad('silent_hours') }}">
+    {{ f.label('silent_hours', 'Alert after this long with no data from the phone') }}
+    <select id="silent_hours" name="silent_hours"{{ f.aria('silent_hours') }}>{% for h in [1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48] %}<option value="{{ h }}"{% if h == timing.silent_hours %} selected{% endif %}>{{ h }} hour{{ "" if h == 1 else "s" }}</option>{% endfor %}</select>{{ f.message('silent_hours') }}
   </div>
   <button class="btn" type="submit">Save</button>
 </form>

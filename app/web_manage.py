@@ -29,7 +29,7 @@ import segno
 from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
-from app import access, alerts, auth, contacts, db, devices, households, messages, overview, rules
+from app import access, alerts, auth, contacts, db, devices, forms, households, messages, overview, rules
 from app.access import VisiblePerson
 from app.brand import get_brand
 from app.settings import get_settings
@@ -203,19 +203,19 @@ def phone_add_page(request: Request, person_id: str) -> Response:
     if not person.is_owner:
         return _owners_only(request, session, person)
     default = f"{person.display_name}'s phone"[: households.MAX_DEVICE_NAME]
-    return _phone_add_form(request, session, person, default, "")
+    return _phone_add_form(request, session, person, default, {})
 
 
 def _phone_add_form(
-    request: Request, session: auth.Session, person: VisiblePerson, name: str, error: str, status: int = 200
+    request: Request, session: auth.Session, person: VisiblePerson, name: str, problems: dict[str, str]
 ) -> Response:
     """The form to name a new phone; with a phone already there, it replaces it (one phone per person, ADR 0038)."""
     with db.get_engine().connect() as conn:
         current = access.phones_for(conn, person.id)
     title = "Replace the phone" if current else "Add a phone"
-    context = _base(person, title, name=name, error=error, current=current)
+    context = _base(person, title, name=name, problems=problems, current=current)
     context["up"] = f"/people/{person.id}/phones"
-    return render(request, "phone_add.html", context, session, status=status)
+    return render(request, "phone_add.html", context, session, status=400 if problems else 200)
 
 
 @router.post("/people/{person_id}/phones/add", response_class=HTMLResponse, include_in_schema=False)
@@ -241,7 +241,7 @@ def phone_add(request: Request, person_id: str, csrf: str = Form(""), name: str 
             who = households.Person(person.id, person.household_id, person.display_name, person.timezone)
             phone = households.add_phone(conn, who, name.strip(), now, settings, added_by=session.user.id)
     except ValueError as err:
-        return _phone_add_form(request, session, person, name, str(err), status=400)
+        return _phone_add_form(request, session, person, name, forms.problem(err, "name"))
     return _setup_page(request, session, person, phone.device.id, phone.device.name, phone.setup_code, phone.expires_at)
 
 
@@ -358,7 +358,7 @@ def alert_times_page(request: Request, person_id: str, done: str = "") -> Respon
     session, person = found
     with db.get_engine().connect() as conn:
         timing = alerts.get_timing(conn, person.id, get_settings())
-    context = _base(person, "Alert times", timing=timing, error="", notice=DONE.get(done, ""))
+    context = _base(person, "Alert times", timing=timing, notice=DONE.get(done, ""))
     return render(request, "alert_times.html", context, session)
 
 
@@ -379,15 +379,22 @@ def alert_times_save(
     session, person = found
     if (problem := _form_refused(request, session, person, csrf)) is not None:
         return problem
+    problems: dict[str, str] = {}
+    forms.check(problems, "waking_from", lambda: _hhmm(waking_from), "Enter the time waking hours start, like 08:00.")
+    forms.check(problems, "waking_to", lambda: _hhmm(waking_to), "Enter the time waking hours end, like 21:00.")
+    forms.check(problems, "inactive_hours", lambda: int(inactive_hours), "Choose a number of hours.")
+    forms.check(problems, "silent_hours", lambda: int(silent_hours), "Choose a number of hours.")
     try:
-        timing = rules.AlertTiming(_hhmm(waking_from), _hhmm(waking_to), int(inactive_hours), int(silent_hours))
-        with db.get_engine().begin() as conn:
-            alerts.set_timing(conn, person.id, timing)
+        if not problems:
+            timing = rules.AlertTiming(_hhmm(waking_from), _hhmm(waking_to), int(inactive_hours), int(silent_hours))
+            with db.get_engine().begin() as conn:
+                alerts.set_timing(conn, person.id, timing)
     except ValueError as err:
+        problems = forms.problem(err)
+    if problems:
         with db.get_engine().connect() as conn:
             current = alerts.get_timing(conn, person.id, get_settings())
-        message = str(err) if "invalid literal" not in str(err) else "Choose a number of hours."
-        context = _base(person, "Alert times", timing=current, error=message, notice="")
+        context = _base(person, "Alert times", timing=current, problems=problems, notice="")
         return render(request, "alert_times.html", context, session, status=400)
     return go(f"/people/{person.id}/alert-times?done=saved")
 
@@ -411,8 +418,7 @@ def contacts_page(request: Request, person_id: str, done: str = "") -> Response:
         "Contacts",
         contacts=found_contacts,
         telegram=bool(get_settings().telegram.bot_username),
-        error="",
-        form={"name": "", "email": ""},
+        form={"name": "", "email": "", "channel": "email"},
         notice=DONE.get(done, ""),
     )
     return render(request, "contacts.html", context, session)
@@ -436,14 +442,26 @@ def contact_add(
     if (problem := _form_refused(request, session, person, csrf)) is not None:
         return problem
     settings = get_settings()
-    try:
-        if not 1 <= len(name.strip()) <= 60:
-            raise ValueError("Enter a name, up to 60 characters.")
-        with db.get_engine().begin() as conn:
-            new = contacts.add_contact(
-                conn, person.household_id, name.strip(), channel, utc_now(), settings, email=email
-            )
-    except ValueError as err:
+    problems: dict[str, str] = {}
+    if not 1 <= len(name.strip()) <= 60:
+        problems["c-name"] = "Enter the contact's name, up to 60 characters."
+    if channel != "telegram":
+        forms.check(
+            problems,
+            "c-email",
+            lambda: auth.normalize_email(email),
+            "Enter their email address, like name@example.com.",
+        )
+    new = None
+    if not problems:
+        try:
+            with db.get_engine().begin() as conn:
+                new = contacts.add_contact(
+                    conn, person.household_id, name.strip(), channel, utc_now(), settings, email=email
+                )
+        except ValueError as err:
+            problems = forms.problem(err)
+    if new is None:
         with db.get_engine().connect() as conn:
             found_contacts = contacts.list_contacts(conn, person.household_id)
         context = _base(
@@ -451,8 +469,8 @@ def contact_add(
             "Contacts",
             contacts=found_contacts,
             telegram=bool(settings.telegram.bot_username),
-            error=str(err),
-            form={"name": name, "email": email},
+            problems=problems,
+            form={"name": name, "email": email, "channel": channel},
             notice="",
         )
         return render(request, "contacts.html", context, session, status=400)
@@ -512,7 +530,6 @@ def members_page(request: Request, person_id: str, done: str = "") -> Response:
         person,
         "Members",
         members=members,
-        error="",
         form={"email": "", "name": "", "role": "viewer"},
         notice=DONE.get(done, ""),
         hours=get_settings().web.invite_link_hours,
@@ -539,7 +556,12 @@ def member_invite(
         return problem
     settings, now = get_settings(), utc_now()
     try:
-        address = auth.normalize_email(email)
+        try:
+            address = auth.normalize_email(email)
+        except ValueError as err:
+            raise forms.FieldError("m-email", "Enter their email address, like name@example.com.") from err
+        if len(name.strip()) > 60:
+            raise forms.FieldError("m-name", "Enter a name up to 60 characters, or leave it empty.")
         with db.get_engine().begin() as conn:
             user = auth.add_user(conn, address, name.strip() or address.split("@")[0])
             auth.add_member(conn, user.id, person.household_id, role)
@@ -556,7 +578,7 @@ def member_invite(
             person,
             "Members",
             members=members,
-            error=str(err),
+            problems=forms.problem(err),
             form={"email": email, "name": name, "role": role},
             notice="",
             hours=settings.web.invite_link_hours,
@@ -626,7 +648,6 @@ def person_add_page(request: Request) -> Response:
         "owned": owned,
         "zones": TIMEZONES,
         "form": {"name": "", "timezone": TIMEZONES[0], "household": "new"},
-        "error": "",
     }
     return render(request, "person_add.html", context, session)
 
@@ -645,24 +666,34 @@ def person_add(
         return go("/signin")
     if (problem := _form_refused(request, session, None, csrf)) is not None:
         return problem
-    try:
-        display_name = name.strip()
-        if not 1 <= len(display_name) <= 60:
-            raise ValueError("Enter a name, up to 60 characters. A first name or nickname is enough.")
-        households.check_timezone(timezone.strip())
-        with db.get_engine().begin() as conn:
-            owned = {h.id for h in access.households_owned(conn, session.user.id)}
-            if household == "new":
-                new_household = households.create_household(conn, f"Household of {display_name}")
-                auth.add_member(conn, session.user.id, new_household.id, "owner")
-                household_id = new_household.id
-            else:
-                chosen = parse_id(household)
-                if chosen is None or chosen not in owned:
-                    raise ValueError("Choose one of your households.")
-                household_id = chosen
-            person = households.add_person(conn, household_id, display_name, timezone.strip())
-    except ValueError as err:
+    display_name = name.strip()
+    problems: dict[str, str] = {}
+    if not 1 <= len(display_name) <= 60:
+        problems["p-name"] = "Enter their name, up to 60 characters. A first name or nickname is enough."
+    forms.check(
+        problems,
+        "p-tz",
+        lambda: households.check_timezone(timezone.strip()),
+        "Choose where they live from the list, such as Australia/Brisbane.",
+    )
+    person = None
+    if not problems:
+        try:
+            with db.get_engine().begin() as conn:
+                owned = {h.id for h in access.households_owned(conn, session.user.id)}
+                if household == "new":
+                    new_household = households.create_household(conn, f"Household of {display_name}")
+                    auth.add_member(conn, session.user.id, new_household.id, "owner")
+                    household_id = new_household.id
+                else:
+                    chosen = parse_id(household)
+                    if chosen is None or chosen not in owned:
+                        raise forms.FieldError("p-household", "Choose one of your households.")
+                    household_id = chosen
+                person = households.add_person(conn, household_id, display_name, timezone.strip())
+        except ValueError as err:
+            problems = forms.problem(err)
+    if person is None:
         with db.get_engine().connect() as conn:
             owned_list = access.households_owned(conn, session.user.id)
         context = {
@@ -672,7 +703,7 @@ def person_add(
             "owned": owned_list,
             "zones": TIMEZONES,
             "form": {"name": name, "timezone": timezone, "household": household},
-            "error": str(err),
+            "problems": problems,
         }
         return render(request, "person_add.html", context, session, status=400)
     return go(f"/people/{person.id}")
@@ -689,7 +720,6 @@ def profile_page(request: Request, done: str = "") -> Response:
         "tab": "settings",
         "up": "/settings",
         "name": session.user.display_name,
-        "error": "",
         "notice": DONE.get(done, ""),
     }
     return render(request, "profile.html", context, session)
@@ -712,7 +742,7 @@ def profile_save(request: Request, csrf: str = Form(""), name: str = Form("")) -
             "tab": "settings",
             "up": "/settings",
             "name": name,
-            "error": str(err),
+            "problems": forms.problem(err, "u-name"),
             "notice": "",
         }
         return render(request, "profile.html", context, session, status=400)

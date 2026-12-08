@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% import "_icons.html" as icon %}
+{% import "_form.html" as f with context %}
 {% block content %}
 {# ADR 0032: one household for the admin. Every form needs a note, kept in the history below. #}
 {% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
-{% if error %}<p class="banner red" role="alert">{{ error }}</p>{% endif %}
+{{ f.summary() }}
+<p class="muted small">Each action needs a note, kept in the history below. <span class="req" aria-hidden="true">*</span> Must be filled in.</p>
 <div class="card">
   <div class="row"><span>Status</span><b>{{ "Left" if household.left else ("Stopped" if household.stopped else "Active") }}</b></div>
   {% if household.left %}<div class="row"><span>Left on</span><b>{{ household.left_on.strftime("%-d %b %Y") }}</b></div>
@@ -28,11 +30,11 @@
 <h2>Paid until</h2>
 <form method="post" action="/admin/households/{{ household.id }}/paid-until">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="field"><label for="paid_until">Last day paid for</label>
-    <input id="paid_until" name="paid_until" type="date" value="{{ household.paid_until.isoformat() if household.paid_until else '' }}">
-    <p class="muted small">A record for you. Leave it empty to clear it. Nothing stops when it passes.</p></div>
-  <div class="field"><label for="note-paid">Note</label>
-    <input id="note-paid" name="note" maxlength="500" required placeholder="e.g. paid $5 by bank transfer on 1 Dec"></div>
+  <div class="field{{ f.bad('paid_until') }}">{{ f.label('paid_until', 'Last day paid for', required=false) }}
+    <input id="paid_until" name="paid_until" type="date" value="{{ household.paid_until.isoformat() if household.paid_until else '' }}"{{ f.aria('paid_until', 'paid_until-hint') }}>{{ f.message('paid_until') }}
+    <p class="muted small" id="paid_until-hint">A record for you. Leave it empty to clear it. Nothing stops when it passes.</p></div>
+  <div class="field{{ f.bad('note-paid') }}">{{ f.label('note-paid', 'Note') }}
+    <input id="note-paid" name="note" maxlength="500" required placeholder="e.g. paid $5 by bank transfer on 1 Dec"{{ f.aria('note-paid') }}>{{ f.message('note-paid') }}</div>
   <button class="btn" type="submit">Save</button>
 </form>
 
@@ -41,8 +43,8 @@
 <form method="post" action="/admin/households/{{ household.id }}/rejoined">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <p class="muted small">Use this if the family is staying after all. Nothing is due for deletion any more. It stays stopped: resume it afterwards. Owners aren't emailed.</p>
-  <div class="field"><label for="note-rejoined">Note</label>
-    <input id="note-rejoined" name="note" maxlength="500" required placeholder="e.g. changed their mind, paid again"></div>
+  <div class="field{{ f.bad('note-rejoined') }}">{{ f.label('note-rejoined', 'Note') }}
+    <input id="note-rejoined" name="note" maxlength="500" required placeholder="e.g. changed their mind, paid again"{{ f.aria('note-rejoined') }}>{{ f.message('note-rejoined') }}</div>
   <button class="btn secondary" type="submit">Undo "left"</button>
 </form>
 {% elif household.stopped %}
@@ -50,8 +52,8 @@
 <form method="post" action="/admin/households/{{ household.id }}/resume">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <p class="muted small">Alerts are sent again and owners can change settings. Owners are emailed.</p>
-  <div class="field"><label for="note-resume">Note</label>
-    <input id="note-resume" name="note" maxlength="500" required placeholder="e.g. paid, restarting"></div>
+  <div class="field{{ f.bad('note-resume') }}">{{ f.label('note-resume', 'Note') }}
+    <input id="note-resume" name="note" maxlength="500" required placeholder="e.g. paid, restarting"{{ f.aria('note-resume') }}>{{ f.message('note-resume') }}</div>
   <button class="btn" type="submit">Resume this household</button>
 </form>
 {% else %}
@@ -59,9 +61,9 @@
 <form method="post" action="/admin/households/{{ household.id }}/stop">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="banner amber"><b>Stopping means no alerts are sent for this household.</b><p>Members can still sign in and look, but can't change anything. Data is kept. Owners are emailed straight away.</p></div>
-  <div class="field"><label for="note-stop">Note</label>
-    <input id="note-stop" name="note" maxlength="500" required placeholder="e.g. not paid after two reminders"></div>
-  <div class="field"><label class="choice"><input type="checkbox" name="confirm" value="yes" required> I understand alerts will stop for this household</label></div>
+  <div class="field{{ f.bad('note-stop') }}">{{ f.label('note-stop', 'Note') }}
+    <input id="note-stop" name="note" maxlength="500" required placeholder="e.g. not paid after two reminders"{{ f.aria('note-stop') }}>{{ f.message('note-stop') }}</div>
+  <div class="field{{ f.bad('confirm-stop') }}"><label class="choice"><input id="confirm-stop" type="checkbox" name="confirm" value="yes" required{{ f.aria('confirm-stop') }}> I understand alerts will stop for this household{{ f.star() }}</label>{{ f.message('confirm-stop') }}</div>
   <button class="btn secondary" type="submit">Stop this household</button>
 </form>
 {% endif %}
@@ -71,9 +73,9 @@
 <form method="post" action="/admin/households/{{ household.id }}/left">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="banner amber"><b>For a family that has ended the service.</b><p>It is stopped (no alerts), its owners are emailed, and it shows as "Delete due" in {{ settings.privacy.delete_after_left_days }} days, when you delete it. Nothing is deleted by itself.</p></div>
-  <div class="field"><label for="note-left">Note</label>
-    <input id="note-left" name="note" maxlength="500" required placeholder="e.g. cancelled by email on 1 Dec"></div>
-  <div class="field"><label class="choice"><input type="checkbox" name="confirm" value="yes" required> I understand alerts stop and its information will be deleted in {{ settings.privacy.delete_after_left_days }} days</label></div>
+  <div class="field{{ f.bad('note-left') }}">{{ f.label('note-left', 'Note') }}
+    <input id="note-left" name="note" maxlength="500" required placeholder="e.g. cancelled by email on 1 Dec"{{ f.aria('note-left') }}>{{ f.message('note-left') }}</div>
+  <div class="field{{ f.bad('confirm-left') }}"><label class="choice"><input id="confirm-left" type="checkbox" name="confirm" value="yes" required{{ f.aria('confirm-left') }}> I understand alerts stop and its information will be deleted in {{ settings.privacy.delete_after_left_days }} days{{ f.star() }}</label>{{ f.message('confirm-left') }}</div>
   <button class="btn secondary" type="submit">Record that it left</button>
 </form>
 {% endif %}
@@ -83,10 +85,10 @@
 <form method="post" action="/admin/households/{{ household.id }}/review-signin">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <p class="muted">For a test household only. Makes a 6-digit code and a link for one member that work once, for {{ settings.admin.review_signin_days }} days, to put in Play Console (App content → App access), because Google's reviewers can't receive our sign-in email. Shown once; the history records that one was made, not the code.</p>
-  <div class="field"><label for="review-email">Member</label>
-    <select id="review-email" name="email">{% for m in members %}<option value="{{ m.user.email }}">{{ m.user.display_name }} ({{ m.user.email }})</option>{% endfor %}</select></div>
-  <div class="field"><label for="note-review">Note</label>
-    <input id="note-review" name="note" maxlength="500" required placeholder="e.g. family app 1.0.0 review"></div>
+  <div class="field{{ f.bad('review-email') }}">{{ f.label('review-email', 'Member', required=false) }}
+    <select id="review-email" name="email"{{ f.aria('review-email') }}>{% for m in members %}<option value="{{ m.user.email }}">{{ m.user.display_name }} ({{ m.user.email }})</option>{% endfor %}</select>{{ f.message('review-email') }}</div>
+  <div class="field{{ f.bad('note-review') }}">{{ f.label('note-review', 'Note') }}
+    <input id="note-review" name="note" maxlength="500" required placeholder="e.g. family app 1.0.0 review"{{ f.aria('note-review') }}>{{ f.message('note-review') }}</div>
   <button class="btn secondary" type="submit">Make a review sign-in</button>
 </form>
 {% endif %}
@@ -95,10 +97,10 @@
 <form method="post" action="/admin/households/{{ household.id }}/delete">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="banner red"><b>Deletes this household and everything about it. This can't be undone.</b><p>Its people, phones, readings, alerts and contacts, and members' accounts that belong to no other household. Phones connected to it stop working. Owners are emailed. The history below stays, with the household's name, as the record. Use it when the family asks (within {{ settings.privacy.delete_after_request_days }} days, as the privacy policy promises), or when deletion is due.</p></div>
-  <div class="field"><label for="note-delete">Note</label>
-    <input id="note-delete" name="note" maxlength="500" required placeholder="e.g. asked by email on 2 Dec"></div>
-  <div class="field"><label for="confirm-name">Type the household's name to confirm: <b>{{ household.name }}</b></label>
-    <input id="confirm-name" name="confirm_name" maxlength="60" required autocomplete="off"></div>
+  <div class="field{{ f.bad('note-delete') }}">{{ f.label('note-delete', 'Note') }}
+    <input id="note-delete" name="note" maxlength="500" required placeholder="e.g. asked by email on 2 Dec"{{ f.aria('note-delete') }}>{{ f.message('note-delete') }}</div>
+  <div class="field{{ f.bad('confirm-name') }}"><label for="confirm-name">Type the household's name to confirm: <b>{{ household.name }}</b>{{ f.star() }}</label>
+    <input id="confirm-name" name="confirm_name" maxlength="60" required autocomplete="off"{{ f.aria('confirm-name') }}>{{ f.message('confirm-name') }}</div>
   <button class="btn danger" type="submit">Delete this household</button>
 </form>
 

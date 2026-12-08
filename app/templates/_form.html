@@ -1,0 +1,35 @@
+{# Showing problems with a form (app/forms.py), and marking the fields that must be filled in.
+   Import with context, so the macros see the page's `problems` (field id → message):
+     {% import "_form.html" as f with context %}
+   Then: {{ f.summary() }} at the top of the form, {{ f.required_note() }} once if any field is required,
+   <div class="field{{ f.bad('x') }}">{{ f.label('x', 'Name') }}<input id="x" ...{{ f.aria('x') }}>{{ f.message('x') }}</div>. #}
+
+{% macro summary() -%}
+{% if problems %}
+<div class="banner red" role="alert" id="problems">
+  <b>{{ "Please fix this" if problems | length == 1 else "Please fix these " ~ (problems | length) }}:</b>
+  <ul>{% for id, words in problems.items() %}<li>{% if id %}<a href="#{{ id }}">{{ words }}</a>{% else %}{{ words }}{% endif %}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro required_note() -%}
+<p class="muted small"><span class="req" aria-hidden="true">*</span> Must be filled in</p>
+{%- endmacro %}
+
+{% macro star() -%}<span class="req" aria-hidden="true"> *</span>{%- endmacro %}
+
+{% macro label(id, text, required=true) -%}
+<label for="{{ id }}">{{ text }}{% if required %}{{ star() }}{% endif %}</label>
+{%- endmacro %}
+
+{% macro bad(id) -%}{{ " invalid" if id in problems }}{%- endmacro %}
+
+{# aria-invalid and the message for screen readers, plus the cursor on the first problem. hint = the id of a hint to keep. #}
+{% macro aria(id, hint="") -%}
+{% if id in problems %} aria-invalid="true" aria-describedby="{{ id }}-error{{ ' ' ~ hint if hint }}"{% if (problems | list)[0] == id %} autofocus{% endif %}{% elif hint %} aria-describedby="{{ hint }}"{% endif %}
+{%- endmacro %}
+
+{% macro message(id) -%}
+{% if id in problems %}<div class="error" id="{{ id }}-error">{{ problems[id] }}</div>{% endif %}
+{%- endmacro %}

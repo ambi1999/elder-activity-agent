@@ -154,6 +154,8 @@ def render(
         "is_admin": session is not None and admin.is_admin(session.user.email),
         "tab": None,
         "up": None,
+        # Problems with a form, by field id (app/forms.py); templates show them with _form.html.
+        "problems": {},
         # The look's stylesheets, added after app.css (ADR 0042).
         "look": looks.for_session(session),
         # The phone app, for a visitor who should be installing it instead (sign-in page, setup links).
@@ -211,7 +213,7 @@ def signin_page(request: Request, out: int = 0) -> Response:
     if session_for(request) is not None:
         return go("/")
     notice = "You're signed out." if out else ""
-    return render(request, "signin.html", {"title": "Sign in", "notice": notice, "email": "", "error": ""})
+    return render(request, "signin.html", {"title": "Sign in", "notice": notice, "email": ""})
 
 
 @router.post("/signin", response_class=HTMLResponse, include_in_schema=False)
@@ -222,7 +224,8 @@ def signin_submit(request: Request, background: BackgroundTasks, email: str = Fo
     try:
         address = auth.normalize_email(email)
     except ValueError as err:
-        context = {"title": "Sign in", "notice": "", "email": email, "error": str(err)}
+        problems = {"email": str(err)}
+        context = {"title": "Sign in", "notice": "", "email": email, "problems": problems}
         return render(request, "signin.html", context, status=400)
 
     settings, now = get_settings(), utc_now()
@@ -239,7 +242,7 @@ def signin_submit(request: Request, background: BackgroundTasks, email: str = Fo
         if signin:
             # Sent after the response, so known and unknown addresses take the same time to answer.
             background.add_task(_send_signin_email, address, signin)
-    sent = {"title": "Check your email", "email": address, "minutes": settings.web.signin_link_minutes, "error": ""}
+    sent = {"title": "Check your email", "email": address, "minutes": settings.web.signin_link_minutes}
     return render(request, "signin_sent.html", sent)
 
 
@@ -255,7 +258,7 @@ def signin_code_page(request: Request, email: str = "") -> Response:
     """The form for typing an emailed code ("I have a code"), for example from an invitation (ADR 0036)."""
     if session_for(request) is not None:
         return go("/")
-    context = {"title": "Enter your code", "email": email.strip()[:254], "error": ""}
+    context = {"title": "Enter your code", "email": email.strip()[:254]}
     return render(request, "signin_code.html", context)
 
 
@@ -269,21 +272,27 @@ def signin_code_use(request: Request, email: str = Form(""), code: str = Form(""
         body = {"title": "Too many tries", "text": "Too many codes tried from this network. Try again later."}
         return render(request, "message.html", body, status=429)
     typed = auth.normalize_code(code)
+    problems: dict[str, str] = {}
     try:
         address = auth.normalize_email(email)
     except ValueError:
         address = ""
+        problems["email"] = "Enter the email address the code was sent to."
+    if not typed:
+        problems["code"] = "Enter the 6-digit code from the email."
     session_id = None
     if typed and address:
         with db.get_engine().begin() as conn:
             user = auth.use_signin_code(conn, address, typed, now, settings)
             session_id = auth.create_session(conn, user.id, now, settings) if user else None
     if session_id is None:
-        error = (
-            "That code doesn't work. Check the email address and the 6 digits, "
-            "or send a new code: each code works once, for a short time."
-        )
-        context = {"title": "Enter your code", "email": email.strip()[:254], "error": error}
+        problems = problems or {
+            "code": (
+                "That code doesn't work. Check the email address and the 6 digits, "
+                "or send a new code: each code works once, for a short time."
+            )
+        }
+        context = {"title": "Enter your code", "email": email.strip()[:254], "problems": problems}
         return render(request, "signin_code.html", context, status=400)
     return _signed_in(session_id, settings)
 
@@ -605,7 +614,8 @@ def agree_page(request: Request, error: str = "") -> Response:
     if session.terms_version == legal.TERMS_VERSION:
         return go("/")
     context = _legal_context("Before you start")
-    context["error"] = "Tick the box to agree, or sign out." if error else ""
+    if error:
+        context["problems"] = {"agreed": "Tick the box to agree, or sign out."}
     context["updated"] = session.terms_version is not None
     return render(request, "agree.html", context, session)
 

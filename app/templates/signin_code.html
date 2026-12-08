@@ -1,17 +1,21 @@
 {% extends "base.html" %}
+{% import "_form.html" as f with context %}
 {% block content %}
 {# ADR 0036: sign in by typing the 6-digit code from a sign-in or invitation email. #}
-{% if error %}<p class="banner red" role="alert">{{ error }}</p>{% endif %}
 <p>Enter your email address and the 6-digit code from the email we sent you.</p>
 <form method="post" action="/signin/code" novalidate>
-  <div class="field">
-    <label for="email">Email</label>
-    <input id="email" name="email" type="email" autocomplete="email" inputmode="email" value="{{ email }}" required>
+  {{ f.summary() }}
+  {{ f.required_note() }}
+  <div class="field{{ f.bad('email') }}">
+    {{ f.label('email', 'Email') }}
+    <input id="email" name="email" type="email" autocomplete="email" inputmode="email" value="{{ email }}" required{{ f.aria('email') }}>
+    {{ f.message('email') }}
   </div>
-  <div class="field">
-    <label for="code">Code</label>
+  <div class="field{{ f.bad('code') }}">
+    {{ f.label('code', 'Code') }}
     <input id="code" name="code" class="mono big" autocomplete="one-time-code" inputmode="numeric" maxlength="9"
-      required {% if email %}autofocus{% endif %}>
+      required{{ f.aria('code') }}{% if email and not problems %} autofocus{% endif %}>
+    {{ f.message('code') }}
   </div>
   <button class="btn" type="submit">Sign in</button>
 </form>

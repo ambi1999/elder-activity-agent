@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_form.html" as f with context %}
 {% block content %}
 {# Story C3-4. Owners can change settings, phones, contacts and members; viewers can look and say "I'm checking". #}
 {% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
@@ -20,9 +21,10 @@
 <h2>Invite someone</h2>
 <form method="post" action="/people/{{ person.id }}/members/invite" novalidate>
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% if error %}<p class="banner red" role="alert">{{ error }}</p>{% endif %}
-  <div class="field"><label for="m-email">Email</label><input id="m-email" name="email" type="email" autocomplete="off" value="{{ form.email }}" required></div>
-  <div class="field"><label for="m-name">Name</label><input id="m-name" name="name" value="{{ form.name }}" maxlength="60" placeholder="e.g. Son"></div>
+  {{ f.summary() }}
+  {{ f.required_note() }}
+  <div class="field{{ f.bad('m-email') }}">{{ f.label('m-email', 'Email') }}<input id="m-email" name="email" type="email" autocomplete="off" value="{{ form.email }}" required{{ f.aria('m-email') }}>{{ f.message('m-email') }}</div>
+  <div class="field{{ f.bad('m-name') }}">{{ f.label('m-name', 'Name (optional)', required=false) }}<input id="m-name" name="name" value="{{ form.name }}" maxlength="60" placeholder="e.g. Son"{{ f.aria('m-name') }}>{{ f.message('m-name') }}</div>
   <fieldset class="field"><legend>Role</legend>
     <label class="choice"><input type="radio" name="role" value="viewer"{% if form.role != "owner" %} checked{% endif %}> Viewer: can look and say "I'm checking"</label>
     <label class="choice"><input type="radio" name="role" value="owner"{% if form.role == "owner" %} checked{% endif %}> Owner: can also change settings, phones, contacts and members</label>

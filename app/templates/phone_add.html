@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_form.html" as f with context %}
 {% block content %}
 {# ADR 0035, 0038: one phone per person. With a phone already there, the new one replaces it. #}
 {% set connected = current | selectattr("status", "equalto", "active") | list %}
@@ -12,11 +13,11 @@
 <p>You'll get a setup code and a link to send to {{ person.display_name }}'s phone, for the {{ sensor_app.name }} app.</p>
 <form method="post" action="/people/{{ person.id }}/phones/add" novalidate>
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="field">
-    <label for="name">Name for the phone</label>
-    <input id="name" name="name" value="{{ name }}" maxlength="100" required
-      {% if error %}aria-invalid="true" aria-describedby="name-error"{% endif %}>
-    {% if error %}<div class="error" id="name-error">{{ error }}</div>{% endif %}
+  {{ f.summary() }}
+  <div class="field{{ f.bad('name') }}">
+    {{ f.label('name', 'Name for the phone') }}
+    <input id="name" name="name" value="{{ name }}" maxlength="100" required{{ f.aria('name') }}>
+    {{ f.message('name') }}
   </div>
   <button class="btn" type="submit">Show the setup code</button>
 </form>

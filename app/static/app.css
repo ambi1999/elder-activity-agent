@@ -127,6 +127,12 @@ a.item:hover { background: var(--surface); }
 .field label { display: block; font-weight: 600; margin-bottom: 4px; }
 .field input { width: 100%; min-height: var(--tap); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--card); }
 .field input[aria-invalid="true"] { border: 2px solid var(--red); }
+.field.invalid { border-left: 4px solid var(--red); padding-left: 12px; }
+.field.invalid label { color: var(--red); }
+.req { color: var(--red); font-weight: 700; }
+.field.invalid .choice { color: var(--red); }
+.banner ul { margin: 6px 0 0; padding-left: 1.2em; }
+.banner li a { color: inherit; font-weight: 600; }
 .field .error { color: var(--red); font-size: .85rem; margin-top: 4px; font-weight: 600; }
 .muted { color: var(--muted); }
 .empty { text-align: center; color: var(--muted); padding: 24px 8px; }

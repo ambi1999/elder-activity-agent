@@ -1,13 +1,14 @@
 {% extends "base.html" %}
+{% import "_form.html" as f with context %}
 {% block content %}
 {% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
 <p>Enter your email address and we'll email you a code and a link to sign in. No password needed.</p>
 <form method="post" action="/signin" novalidate>
-  <div class="field">
-    <label for="email">Email</label>
-    <input id="email" name="email" type="email" autocomplete="email" inputmode="email" value="{{ email }}" required
-      {% if error %}aria-invalid="true" aria-describedby="email-error"{% endif %}>
-    {% if error %}<div class="error" id="email-error">{{ error }}</div>{% endif %}
+  {{ f.summary() }}
+  <div class="field{{ f.bad('email') }}">
+    {{ f.label('email', 'Email') }}
+    <input id="email" name="email" type="email" autocomplete="email" inputmode="email" value="{{ email }}" required{{ f.aria('email') }}>
+    {{ f.message('email') }}
   </div>
   <button class="btn" type="submit">Email me a sign-in code</button>
 </form>

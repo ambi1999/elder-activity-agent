@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_form.html" as f with context %}
 {% block content %}
 {# Who gets alerts for this household. Contacts are for the whole household, so they apply to everyone in it. #}
 {% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
@@ -24,15 +25,16 @@
 <h2>Add a contact</h2>
 <form method="post" action="/people/{{ person.id }}/contacts/add" novalidate>
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% if error %}<p class="banner red" role="alert">{{ error }}</p>{% endif %}
-  <div class="field"><label for="c-name">Name</label><input id="c-name" name="name" value="{{ form.name }}" maxlength="60" required></div>
+  {{ f.summary() }}
+  {{ f.required_note() }}
+  <div class="field{{ f.bad('c-name') }}">{{ f.label('c-name', 'Name') }}<input id="c-name" name="name" value="{{ form.name }}" maxlength="60" required{{ f.aria('c-name') }}>{{ f.message('c-name') }}</div>
   {% if telegram %}
   <fieldset class="field"><legend>How should they get alerts?</legend>
-    <label class="choice"><input type="radio" name="channel" value="email" checked> Email</label>
-    <label class="choice"><input type="radio" name="channel" value="telegram"> Telegram</label>
+    <label class="choice"><input type="radio" name="channel" value="email"{% if form.channel != "telegram" %} checked{% endif %}> Email</label>
+    <label class="choice"><input type="radio" name="channel" value="telegram"{% if form.channel == "telegram" %} checked{% endif %}> Telegram</label>
   </fieldset>
   {% else %}<input type="hidden" name="channel" value="email">{% endif %}
-  <div class="field"><label for="c-email">Email{% if telegram %} (for email){% endif %}</label><input id="c-email" name="email" type="email" autocomplete="off" value="{{ form.email }}"></div>
+  <div class="field{{ f.bad('c-email') }}">{{ f.label('c-email', 'Email (needed for alerts by email)' if telegram else 'Email', required=not telegram) }}<input id="c-email" name="email" type="email" autocomplete="off" value="{{ form.email }}"{{ f.aria('c-email') }}>{{ f.message('c-email') }}</div>
   <button class="btn" type="submit">Add contact</button>
 </form>
 <p class="muted small">They get a link to confirm first; alerts reach them only after that.</p>

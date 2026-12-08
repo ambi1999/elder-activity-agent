@@ -1,7 +1,7 @@
 {% extends "base.html" %}
+{% import "_form.html" as f with context %}
 {% block content %}
 {# ADR 0033: every user agrees to the current terms and privacy policy before using the app. #}
-{% if error %}<p class="banner red" role="alert">{{ error }}</p>{% endif %}
 {% if updated %}<p class="banner amber" role="status"><b>Our terms or privacy policy have changed</b>Please read them and agree again to keep using {{ brand.product.name }}.</p>{% endif %}
 <div class="card">
   <p><b>{{ brand.product.name }} is a wellness aid, not a medical device or an emergency service.</b> It may not notice every problem, and alerts can be late or not arrive at all, for example when a phone is off, flat or offline. Don't rely on it as the only way of checking on someone. In an emergency, call 000.</p>
@@ -9,7 +9,8 @@
 <p>Please read the <a href="/terms">terms of use</a> and the <a href="/privacy">privacy policy</a> (version {{ version }}).</p>
 <form method="post" action="/agree">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="field"><label class="choice"><input type="checkbox" name="agreed" value="yes" required> I have read and agree to the terms of use and the privacy policy, and I will only use {{ brand.product.name }} with the knowledge and agreement of the people being looked after.</label></div>
+  {{ f.summary() }}
+  <div class="field{{ f.bad('agreed') }}"><label class="choice"><input id="agreed" type="checkbox" name="agreed" value="yes" required{{ f.aria('agreed') }}> I have read and agree to the terms of use and the privacy policy, and I will only use {{ brand.product.name }} with the knowledge and agreement of the people being looked after.{{ f.star() }}</label>{{ f.message('agreed') }}</div>
   <button class="btn" type="submit">Agree and continue</button>
 </form>
 <form method="post" action="/signout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn secondary" type="submit">Sign out</button></form>
