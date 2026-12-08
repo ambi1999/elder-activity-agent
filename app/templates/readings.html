@@ -48,7 +48,7 @@
 <div class="card">
   <b>The last hour, minute by minute</b>
   {% if minutes %}{{ table(minutes, "Readings in the last hour, newest first", "%-I:%M %p") }}
-  {% else %}<p>Nothing in the last hour. The phone sends about every 15 minutes; on the phone, Settings, Connection, Upload now sends at once.</p>{% endif %}
+  {% else %}<p>Nothing in the last hour. The phone sends about every 15 minutes; on the phone, <b>Send now</b> on Home sends at once.</p>{% endif %}
 </div>
 {% endif %}
 

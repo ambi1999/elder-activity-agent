@@ -27,6 +27,10 @@ The pilot starts with real families. Most of them, and the older people whose ph
 - Families and testers get one link. Changing a screen in either app means checking its picture here too.
 - The pictures are illustrations, so small differences from a real phone are expected and said on the page.
 
+## Updates
+
+- 2026-12-08: pictures redrawn in the Clear look (ADR 0042), from the real pages with sample data and the phone app's 0.8 screens; the guide says how to choose a look, that Detailed readings shows "phone used", and what counts as activity (ADR 0041). The PDF was made again.
+
 ## When to revisit
 
 When either app's screens change noticeably, or families ask for a video instead.

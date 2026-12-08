@@ -25,6 +25,8 @@ def test_anyone_can_read_the_guide_with_its_pictures(migrated_db):
         "Keep recording overnight",
         "Never where she is",
         "call 000",
+        "Big text",  # the looks (ADR 0042)
+        "lit up by itself",  # what counts as activity (ADR 0041)
     ]:
         assert expected in page.text, expected
     images = re.findall(r'src="/static/(guide/[^"]+\.png)"', page.text)
