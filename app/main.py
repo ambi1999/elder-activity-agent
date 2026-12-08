@@ -13,6 +13,7 @@ Routes:
     Managing a person (past days, phones, alert times, contacts, members): see app/web_manage.py
     How it decides, and detailed readings: see app/web_insight.py
     Admin pages for the paid pilot (households, paid-until dates, stopping): see app/web_admin.py
+    Phone notifications for family members, and the service worker: see app/web_push.py
     GET  /static/...      the web app's stylesheet, script and icons
 """
 
@@ -47,6 +48,7 @@ from app import (
     web_admin,
     web_insight,
     web_manage,
+    web_push,
 )
 from app.brand import STATIC, contrast_problems, get_brand
 from app.legal import MustAgree
@@ -81,6 +83,7 @@ app.include_router(alert_routes.router)
 app.include_router(web_manage.router)
 app.include_router(web_insight.router)
 app.include_router(web_admin.router)
+app.include_router(web_push.router)
 app.include_router(web.router)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

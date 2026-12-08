@@ -214,3 +214,16 @@ a.chip.on { color: var(--on-primary); background: var(--primary); border-color: 
   .gshot { flex: none; width: 170px; }
   a { color: inherit; }
 }
+
+/* An open alert (ADR 0043): fills most of the screen, with one big button. Fixed colours, the same in
+   every look and in dark mode: white on red is 6.5:1, dark brown on amber 7:1. */
+.alertfull { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-height: 60vh;
+  border-radius: var(--radius); padding: 24px 18px; margin: 0 0 12px; }
+.alertfull.red { background: #B3261E; color: #fff; }
+.alertfull.amber { background: #FFE2A8; color: #3D2600; border: 2px solid #8A5300; }
+.alertfull h2 { margin: 0; font-size: 1.7rem; line-height: 1.2; color: inherit; }
+.alertfull p { margin: 0; }
+.alertfull .kicker { text-transform: uppercase; letter-spacing: .08em; font-weight: 700; font-size: .85rem; }
+.alertfull .btn { min-height: 64px; font-size: 1.2rem; margin: 8px 0 0; }
+.alertfull.red .btn { background: #fff; color: #B3261E; border-color: #fff; }
+.alertfull.amber .btn { background: #3D2600; color: #fff; border-color: #3D2600; }

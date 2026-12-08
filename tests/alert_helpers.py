@@ -43,7 +43,11 @@ class FakeNotifier:
 
 
 def fakes(ok: bool = True) -> dict[str, FakeNotifier]:
-    return {"email": FakeNotifier("email", ok), "telegram": FakeNotifier("telegram", ok)}
+    return {
+        "email": FakeNotifier("email", ok),
+        "telegram": FakeNotifier("telegram", ok),
+        "push": FakeNotifier("push", ok),
+    }
 
 
 def template_only(finding, facts, template, timeout):  # same arguments as alerts.Explainer

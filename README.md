@@ -69,6 +69,7 @@ Tests never touch the production database: they use `TEST_DATABASE_URL` and refu
 | `JOBS_TOKEN` | Required on `/jobs/check-alerts`; same value as the GitHub secret `JOBS_TOKEN` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Telegram alerts (empty: logged only) |
 | `RESEND_API_KEY` | Email alerts (empty: logged only) |
+| `WEB_PUSH_PRIVATE_KEY` | Alerts as notifications on family members' phones (ADR 0043); make it once with `uv run python scripts/make_push_key.py` (empty: the Settings switch is hidden, messages logged only) |
 | `PHONE_TOKEN` | Optional; a phone's token, for `scripts/simulate_phone.py` |
 | `ADMIN_EMAILS` | Comma-separated email addresses that may use the admin pages (`/admin`); empty: nobody. Set in Render, never in the repository |
 
@@ -132,7 +133,7 @@ uv run --env-file .env python scripts/simulate_phone.py active             # act
 
 The next check (within 5 minutes, or press **Run workflow** on the `check-alerts` workflow, or **Test run** on cron-job.org) sends the alert. Outside the person's waking hours there is no inactivity alert; for a test at night, set `--waking 00:00-23:59` with `alert-settings`.
 
-Without `TELEGRAM_BOT_TOKEN` or `RESEND_API_KEY`, messages are written to the log instead of sent ("logged only"), so everything works before the accounts exist.
+Without `TELEGRAM_BOT_TOKEN`, `RESEND_API_KEY` or `WEB_PUSH_PRIVATE_KEY`, messages are written to the log instead of sent ("logged only"), so everything works before the accounts exist.
 
 ## Web app
 

@@ -14,7 +14,7 @@ Pages:
     GET  /people/{id}           a person's day (story D-1)
     GET  /alerts                open and recent alerts
     GET  /alerts/{id}           one alert;           POST /alerts/{id}/ack  "I'm checking" (story E-3)
-    GET  /settings, /help, /about
+    GET  /settings, /help, /about     Settings also turns on alerts on this phone (app/web_push.py)
     POST /settings/look         choose how the web app looks (ADR 0042)
     GET  /terms, /privacy       the terms and privacy policy (public)
     GET  /guide                 getting started, with pictures (public, ADR 0040)
@@ -39,7 +39,7 @@ from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import access, admin, alerts, auth, db, devices, legal, looks, messages, overview, rate_limit, rules
+from app import access, admin, alerts, auth, db, devices, legal, looks, messages, overview, rate_limit, rules, webpush
 from app.alert_routes import get_notifiers
 from app.brand import get_brand, tokens_css
 from app.settings import Settings, get_settings
@@ -54,7 +54,7 @@ TEMPLATES.env.globals.update(when=overview.when, ago=overview.ago, clock=message
 TEMPLATES.env.filters["zip"] = zip
 COOKIE = "__Host-session"  # __Host-: only this exact site, only over HTTPS, path "/"
 RECENT = timedelta(days=7)  # closed alerts shown under "Recent"
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 
 # Only this site's own files may load; no inline scripts or styles, no framing.
 CSP = (
@@ -497,6 +497,12 @@ def acknowledge(request: Request, alert_id: str, csrf: str = Form("")) -> Respon
 # ---------------------------------------------------------------------------
 
 
+def web_push_key() -> str:
+    """The key phones subscribe to notifications with, or "" when they aren't set up (ADR 0043)."""
+    key = webpush.site_key()
+    return webpush.public_key(key) if key else ""
+
+
 @router.get("/settings", response_class=HTMLResponse, include_in_schema=False)
 def settings_page(request: Request) -> Response:
     """The signed-in user, the people they look after, help, and Sign out."""
@@ -511,6 +517,8 @@ def settings_page(request: Request) -> Response:
         "people": people,
         "looks": list(looks.LOOKS.values()),
         "saved": request.query_params.get("done") == "look",
+        # Phone notifications (ADR 0043): the key browsers subscribe with; empty hides the switch.
+        "push_key": web_push_key(),
     }
     return render(request, "settings.html", context, session)
 

@@ -18,6 +18,31 @@
   <li><a class="item" href="/admin"><span class="grow">Households<small>Paid-until dates, stopping and resuming, new families</small></span>{{ icon.chev() }}</a></li>
 </ul>
 {% endif %}
+{# Phone notifications (ADR 0043). app.js shows the parts that fit this phone; without JavaScript, the note. #}
+<h2 id="push">Alerts on this phone</h2>
+<div class="card" id="push-box" data-key="{{ push_key }}" data-csrf="{{ csrf }}">
+  {% if not push_key %}
+  <p class="muted">Phone notifications aren't set up on this site yet. Alerts still come by email.</p>
+  {% else %}
+  <p>Get a notification on this phone as soon as there's an alert{% if people %} about {{ people | map(attribute="display_name") | unique | join(" or ") }}{% endif %}, even when the app is closed.</p>
+  <p id="push-state" role="status" aria-live="polite"></p>
+  <button class="btn" id="push-on" type="button" hidden>Turn on alerts on this phone</button>
+  <fieldset id="push-levels" hidden>
+    <legend>How should alerts arrive?</legend>
+    <label class="choice"><input type="radio" name="push-level" value="urgent"><span><b>Urgent</b> (recommended)<br><span class="muted small">Sound, and the alert stays on the screen until you tap it.</span></span></label>
+    <label class="choice"><input type="radio" name="push-level" value="normal"><span><b>Normal</b><br><span class="muted small">Like a message: a sound, then it goes to your notifications.</span></span></label>
+    <label class="choice"><input type="radio" name="push-level" value="quiet"><span><b>Quiet</b><br><span class="muted small">No sound. It waits in your notifications.</span></span></label>
+  </fieldset>
+  <p class="muted small" id="push-note" hidden>Someone checking, and the all clear, always arrive as normal notifications. Your phone's Do Not Disturb and sound settings still apply. Alerts show the person's name on your lock screen.</p>
+  <div class="actions" id="push-actions" hidden>
+    <button class="btn secondary" id="push-test" type="button">Send a test</button>
+    <button class="btn secondary" id="push-off" type="button">Turn off on this phone</button>
+  </div>
+  <p class="muted" id="push-iphone" hidden><b>On iPhone:</b> open this site in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. Open {{ brand.product.name }} from the Home Screen, sign in, and come back here.</p>
+  <p class="muted" id="push-unsupported" hidden>This browser can't show notifications from {{ brand.product.name }}. On Android, use the {{ brand.product.name }} app or Chrome.</p>
+  <noscript><p class="muted">Turning on notifications needs JavaScript.</p></noscript>
+  {% endif %}
+</div>
 <h2 id="look">Look</h2>
 <form class="card" method="post" action="/settings/look">
   <input type="hidden" name="csrf" value="{{ csrf }}">

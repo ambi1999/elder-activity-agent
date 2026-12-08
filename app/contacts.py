@@ -1,18 +1,23 @@
 """Alert contacts: who is told, and how they confirm (ADR 0026, stories C-1, D-3).
 
-A contact belongs to a household and gets messages by email or Telegram. A new
-contact receives nothing until confirmed, so alerts can't be sent to a mistyped
-address or a stranger's chat:
+A contact belongs to a household and gets messages by email, Telegram or phone
+notification. A new email or Telegram contact receives nothing until confirmed,
+so alerts can't be sent to a mistyped address or a stranger's chat:
 
 - **email**: a confirmation email with a one-time link; opening it confirms.
 - **telegram**: a one-time ``t.me/<bot>?start=<code>`` link; pressing Start in
   Telegram links the contact's chat (its id becomes the contact's address).
+- **push** (ADR 0043): a signed-in member turns on notifications on their own
+  phone, which confirms it. One phone gets one contact in each of the member's
+  households, so it hears about everyone they look after.
 
 Links expire after ``alerts.link_expiry_minutes`` and only their hashes are stored.
 """
 
+import json
 import secrets
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -23,8 +28,11 @@ from sqlalchemy.engine import Connection
 from app.devices import hash_token
 from app.emails import looks_like_email
 from app.settings import Settings
+from app.webpush import Subscription
 
-CHANNELS = ("email", "telegram")
+CHANNELS = ("email", "telegram")  # the channels an owner adds on the Contacts page
+PUSH_LEVELS = ("urgent", "normal", "quiet")  # how loud a phone's notifications are (ADR 0043)
+PUSH_LABELS = ("Android", "iPhone", "iPad", "computer")  # which kind of device, to tell two apart
 
 
 @dataclass(frozen=True)
@@ -35,11 +43,16 @@ class Contact:
         id: The contact's ID.
         household_id: The household they are a contact for.
         display_name: How they are named in messages, e.g. "Daughter".
-        channel: "email" or "telegram".
-        address: Email address or Telegram chat id; None until a Telegram chat is linked.
+        channel: "email", "telegram" or "push".
+        address: Email address, Telegram chat id (None until linked), or push service address.
         confirmed_at: When they confirmed; None means they get nothing yet.
         quiet_from: Start of their quiet hours (local time of the person), or None.
         quiet_to: End of their quiet hours, or None.
+        user_id: For push, the member whose phone it is.
+        push_p256dh: For push, the browser's public key.
+        push_auth: For push, the browser's secret.
+        push_level: For push, "urgent", "normal" or "quiet".
+        push_label: For push, which kind of device, such as "Android".
     """
 
     id: uuid.UUID
@@ -50,6 +63,18 @@ class Contact:
     confirmed_at: datetime | None
     quiet_from: time | None
     quiet_to: time | None
+    user_id: uuid.UUID | None = None
+    push_p256dh: str | None = None
+    push_auth: str | None = None
+    push_level: str | None = None
+    push_label: str | None = None
+
+
+# Every column of Contact, in order.
+_COLUMNS = (
+    "id, household_id, display_name, channel, address, confirmed_at, quiet_from, quiet_to, "
+    "user_id, push_p256dh, push_auth, push_level, push_label"
+)
 
 
 @dataclass(frozen=True)
@@ -183,12 +208,12 @@ def confirm(conn: Connection, token: str, now: datetime, chat_id: str | None = N
 def list_contacts(conn: Connection, household_id: uuid.UUID, confirmed_only: bool = False) -> list[Contact]:
     """A household's contacts, oldest first."""
     rows = conn.execute(
-        text("""
-            SELECT id, household_id, display_name, channel, address, confirmed_at, quiet_from, quiet_to
+        text(f"""
+            SELECT {_COLUMNS}
             FROM alert_contacts
             WHERE household_id = :id AND (confirmed_at IS NOT NULL OR NOT :confirmed_only)
             ORDER BY created_at
-        """),
+        """),  # noqa: S608 (the f-string only inserts the fixed column list above)
         {"id": household_id, "confirmed_only": confirmed_only},
     ).all()
     return [Contact(*row) for row in rows]
@@ -232,3 +257,139 @@ def in_quiet_hours(contact: Contact, now: datetime, timezone: str) -> bool:
     if contact.quiet_from < contact.quiet_to:
         return contact.quiet_from <= local < contact.quiet_to
     return local >= contact.quiet_from or local < contact.quiet_to  # crosses midnight
+
+
+def delivery_address(contact: Contact) -> str | None:
+    """Where a notifier sends this contact's messages, or None if nowhere yet.
+
+    For email and Telegram it's the address. For push it's the phone's address,
+    keys and level as JSON, everything app.notifiers.PushNotifier needs.
+    """
+    if contact.channel != "push" or contact.address is None:
+        return contact.address
+    return json.dumps(
+        {
+            "endpoint": contact.address,
+            "p256dh": contact.push_p256dh,
+            "auth": contact.push_auth,
+            "level": contact.push_level,
+        }
+    )
+
+
+# ---------------------------------------------------------------------------
+# Phone notifications (ADR 0043)
+# ---------------------------------------------------------------------------
+
+
+def turn_on_push(
+    conn: Connection,
+    user_id: uuid.UUID,
+    name: str,
+    households: Iterable[uuid.UUID],
+    subscription: Subscription,
+    now: datetime,
+    level: str | None = None,
+    label: str | None = None,
+) -> int:
+    """Make this phone a contact in each of the member's households, or refresh it.
+
+    Called when the member turns notifications on, and again whenever they open
+    Settings on that phone, so new keys and new households are picked up. The
+    phone keeps its level unless ``level`` is given; a new one starts as urgent.
+    If someone else had turned notifications on with this phone, it's theirs no more.
+
+    Returns:
+        How many households the phone now hears about.
+
+    Raises:
+        ValueError: For an unknown level or label.
+    """
+    if level is not None and level not in PUSH_LEVELS:
+        raise ValueError(f"level must be one of {', '.join(PUSH_LEVELS)}")
+    if label is not None and label not in PUSH_LABELS:
+        label = None
+    conn.execute(
+        text("DELETE FROM alert_contacts WHERE channel = 'push' AND address = :endpoint AND user_id <> :user"),
+        {"endpoint": subscription.endpoint, "user": user_id},
+    )
+    count = 0
+    for household_id in households:
+        conn.execute(
+            text("""
+                INSERT INTO alert_contacts (household_id, display_name, channel, address, confirmed_at,
+                                            user_id, push_p256dh, push_auth, push_level, push_label)
+                VALUES (:household, :name, 'push', :endpoint, :now,
+                        :user, :p256dh, :auth, coalesce(:level, 'urgent'), :label)
+                ON CONFLICT (household_id, channel, address) WHERE address IS NOT NULL DO UPDATE SET
+                    display_name = EXCLUDED.display_name, user_id = EXCLUDED.user_id,
+                    push_p256dh = EXCLUDED.push_p256dh, push_auth = EXCLUDED.push_auth,
+                    push_level = coalesce(:level, alert_contacts.push_level),
+                    push_label = coalesce(EXCLUDED.push_label, alert_contacts.push_label)
+            """),
+            {
+                "household": household_id,
+                "name": name,
+                "endpoint": subscription.endpoint,
+                "now": now,
+                "user": user_id,
+                "p256dh": subscription.p256dh,
+                "auth": subscription.auth,
+                "level": level,
+                "label": label,
+            },
+        )
+        count += 1
+    return count
+
+
+def push_contact(conn: Connection, user_id: uuid.UUID, endpoint: str) -> Contact | None:
+    """This member's phone as a contact (its first household), or None if it gets no notifications."""
+    row = conn.execute(
+        text(f"""
+            SELECT {_COLUMNS} FROM alert_contacts
+            WHERE channel = 'push' AND address = :endpoint AND user_id = :user
+            ORDER BY created_at LIMIT 1
+        """),  # noqa: S608 (the f-string only inserts the fixed column list above)
+        {"endpoint": endpoint, "user": user_id},
+    ).first()
+    return Contact(*row) if row else None
+
+
+def set_push_level(conn: Connection, user_id: uuid.UUID, endpoint: str, level: str) -> bool:
+    """Change how loud this member's phone is, in every household. Returns False if it gets no notifications.
+
+    Raises:
+        ValueError: For an unknown level.
+    """
+    if level not in PUSH_LEVELS:
+        raise ValueError(f"level must be one of {', '.join(PUSH_LEVELS)}")
+    result = conn.execute(
+        text("""
+            UPDATE alert_contacts SET push_level = :level
+            WHERE channel = 'push' AND address = :endpoint AND user_id = :user
+        """),
+        {"level": level, "endpoint": endpoint, "user": user_id},
+    )
+    return result.rowcount > 0
+
+
+def turn_off_push(conn: Connection, user_id: uuid.UUID, endpoint: str) -> int:
+    """Stop notifications to this member's phone, in every household. Returns how many contacts went."""
+    result = conn.execute(
+        text("DELETE FROM alert_contacts WHERE channel = 'push' AND address = :endpoint AND user_id = :user"),
+        {"endpoint": endpoint, "user": user_id},
+    )
+    return result.rowcount
+
+
+def forget_push_addresses(conn: Connection, endpoints: Iterable[str]) -> int:
+    """Remove phones whose push service said they no longer exist (the app was removed, or notifications blocked)."""
+    addresses = list(endpoints)
+    if not addresses:
+        return 0
+    result = conn.execute(
+        text("DELETE FROM alert_contacts WHERE channel = 'push' AND address = ANY(:addresses)"),
+        {"addresses": addresses},
+    )
+    return result.rowcount

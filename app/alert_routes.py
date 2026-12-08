@@ -26,7 +26,7 @@ from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
 
 from app import alerts, contacts, db, messages, notifiers
-from app.notifiers import Notifier, TelegramNotifier
+from app.notifiers import Notifier, PushNotifier, TelegramNotifier
 from app.settings import get_settings
 
 log = logging.getLogger(__name__)
@@ -58,8 +58,19 @@ def check_alerts(authorization: str | None = Header(default=None)) -> dict[str, 
     if not _secret_matches((authorization or "").removeprefix("Bearer ").strip(), "JOBS_TOKEN"):
         raise HTTPException(status_code=401, detail="Invalid or missing job token")
     totals = alerts.check_all(db.get_engine(), datetime.now(UTC), get_settings(), get_notifiers())
+    totals["phones_gone"] = forget_gone_phones()
     log.info("check-alerts %s", totals)
     return totals
+
+
+def forget_gone_phones() -> int:
+    """Remove phones whose push service said they no longer take notifications (ADR 0043)."""
+    push = get_notifiers().get("push")
+    if not isinstance(push, PushNotifier) or not push.gone:
+        return 0
+    gone, push.gone = set(push.gone), set()
+    with db.get_engine().begin() as conn:
+        return contacts.forget_push_addresses(conn, gone)
 
 
 # ---------------------------------------------------------------------------

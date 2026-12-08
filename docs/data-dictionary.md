@@ -51,14 +51,19 @@ Who is told about a household's alerts, and how (ADR 0026). A contact gets messa
 | `id` | uuid | yes | Contact ID. |
 | `household_id` | uuid | yes | The household whose alerts this contact receives. |
 | `display_name` | text | yes | The contact's name as shown in messages and the web app, such as Daughter. |
-| `channel` | text | yes | email or telegram. |
-| `address` | text | no | The email address, or the Telegram chat ID once the contact has pressed Start. |
+| `channel` | text | yes | email, telegram, or push (notifications on a member's phone, ADR 0043). |
+| `address` | text | no | The email address, the Telegram chat ID once the contact has pressed Start, or for push the push service's address for the phone. |
 | `confirmed_at` | timestamp with time zone | no | When the contact confirmed the address. Empty until then; no messages are sent before. |
 | `link_token_hash` | text | no | Hash of the one-time link that confirms the address or links the Telegram chat. |
 | `link_expires_at` | timestamp with time zone | no | When that link stops working. |
 | `quiet_from` | time without time zone | no | Start of the contact's quiet time, local time in the person's time zone. Messages wait until it ends. |
 | `quiet_to` | time without time zone | no | End of the contact's quiet time. Set together with quiet_from, or neither. |
 | `created_at` | timestamp with time zone | yes | When the contact was added. |
+| `user_id` | uuid | no | For push: the member whose phone this is. They turn it on and off themselves. |
+| `push_p256dh` | text | no | For push: the phone browser's public key, used to encrypt each notification. |
+| `push_auth` | text | no | For push: the phone browser's secret, used with push_p256dh. |
+| `push_level` | text | no | For push: urgent (sound, stays on screen until tapped), normal, or quiet (no sound). |
+| `push_label` | text | no | For push: which phone, such as Android or iPhone, so a member with two phones can tell them apart. |
 
 ## alert_deliveries
 
