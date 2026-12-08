@@ -43,7 +43,7 @@ def test_job_needs_its_token(migrated_db, monkeypatch, notifiers):
     assert client.post("/jobs/check-alerts", headers={"Authorization": "Bearer wrong"}).status_code == 401
     response = client.post("/jobs/check-alerts", headers={"Authorization": "Bearer job-token-for-tests"})
     assert response.status_code == 200
-    assert set(response.json()) == {"people", "opened", "resolved", "sent", "failed", "skipped"}
+    assert set(response.json()) == {"people", "opened", "resolved", "sent", "failed", "skipped", "phones_gone"}
 
 
 def test_job_runs_the_check(migrated_db, monkeypatch, notifiers):

@@ -124,9 +124,13 @@ def add_member(conn: Connection, user_id: uuid.UUID, household_id: uuid.UUID, ro
 
 
 def remove_member(conn: Connection, user_id: uuid.UUID, household_id: uuid.UUID) -> bool:
-    """Remove a user from a household. Returns False if they weren't a member."""
+    """Remove a user from a household, with their phone notifications for it. Returns False if they weren't a member."""
     result = conn.execute(
         text("DELETE FROM members WHERE user_id = :user AND household_id = :household"),
+        {"user": user_id, "household": household_id},
+    )
+    conn.execute(
+        text("DELETE FROM alert_contacts WHERE channel = 'push' AND user_id = :user AND household_id = :household"),
         {"user": user_id, "household": household_id},
     )
     return result.rowcount == 1

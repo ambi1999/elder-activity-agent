@@ -9,8 +9,8 @@
   {% for c in contacts %}
   <li class="item">
     <span class="grow"><b>{{ c.display_name }}</b>
-      <small>{{ "Email" if c.channel == "email" else "Telegram" }}{% if c.address and c.channel == "email" %} · {{ c.address }}{% endif %}
-      · {{ "confirmed" if c.confirmed_at else "waiting for them to confirm" }}{% if c.quiet_from %} · quiet {{ c.quiet_from.strftime('%H:%M') }}–{{ c.quiet_to.strftime('%H:%M') }}{% endif %}</small></span>
+      <small>{% if c.channel == "push" %}Notifications on their {{ c.push_label or "phone" }} · {{ c.push_level }}{% else %}{{ "Email" if c.channel == "email" else "Telegram" }}{% if c.address and c.channel == "email" %} · {{ c.address }}{% endif %}
+      · {{ "confirmed" if c.confirmed_at else "waiting for them to confirm" }}{% endif %}{% if c.quiet_from %} · quiet {{ c.quiet_from.strftime('%H:%M') }}–{{ c.quiet_to.strftime('%H:%M') }}{% endif %}</small></span>
     {% if person.can_change %}
     <form method="post" action="/people/{{ person.id }}/contacts/{{ c.id }}/remove">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -38,5 +38,6 @@
   <button class="btn" type="submit">Add contact</button>
 </form>
 <p class="muted small">They get a link to confirm first; alerts reach them only after that.</p>
+<p class="muted small">Members can also get alerts as notifications on their own phone: <b>Settings</b>, then <b>Alerts on this phone</b>.</p>
 {% else %}{% if not person.is_stopped %}<p class="muted small">Only an owner can add or remove contacts.</p>{% endif %}{% endif %}
 {% endblock %}

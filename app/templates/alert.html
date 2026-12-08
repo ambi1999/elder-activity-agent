@@ -5,23 +5,31 @@
 {% set a = alert %}
 {% set level = "green" if a.status == "resolved" else ("amber" if a.rule == "phone_silent" else "red") %}
 {% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
+{% if a.status == "open" %}
+{# An open alert fills the screen, red (or amber for a phone problem), with one big button: a tap on a
+   phone notification lands here (ADR 0043). #}
+<section class="alertfull {{ level }}" aria-labelledby="alert-head">
+  <p class="kicker">{{ "Alert" if level == "red" else "Phone problem" }}</p>
+  <h2 id="alert-head">{{ headline }}</h2>
+  <p>Since {{ when(a.since, a.person.timezone, now) }}. Nobody has said they're checking yet.</p>
+  <form method="post" action="/alerts/{{ a.id }}/ack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn" type="submit">I'm checking on {{ a.person.display_name }}</button>
+  </form>
+  <p class="small">Everyone else is told you're checking, and the reminders stop. In an emergency, call 000.</p>
+</section>
+{% else %}
 <div class="banner {{ level }}">
   <b>{{ headline }}</b>
   <p>Since {{ when(a.since, a.person.timezone, now) }} ·
-  {% if a.status == "open" %}Nobody has said they're checking yet.
-  {% elif a.status == "acknowledged" %}{{ "You're" if a.acknowledged_by == me.display_name else a.acknowledged_by ~ " is" }} checking.
+  {% if a.status == "acknowledged" %}{{ "You're" if a.acknowledged_by == me.display_name else a.acknowledged_by ~ " is" }} checking.
   {% else %}Closed.{% endif %}</p>
 </div>
+{% endif %}
 <div class="card">
   <p>{{ a.explanation }}</p>
   {% if a.explained_by == "llm" %}<p class="label">Written by the agent from activity summaries.</p>{% endif %}
 </div>
-{% if a.status == "open" %}
-<form method="post" action="/alerts/{{ a.id }}/ack">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <button class="btn" type="submit">I'm checking</button>
-</form>
-{% endif %}
 <ul class="list"><li><a class="item" href="/people/{{ a.person.id }}"><span class="grow">{{ a.person.display_name }}'s day</span>{{ icon.chev() }}</a></li></ul>
 <h2>What happened</h2>
 <ul class="timeline">

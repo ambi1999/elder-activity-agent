@@ -19,7 +19,7 @@ import logging
 import secrets
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -274,9 +274,15 @@ def _deliver_alert(
     message = messages.opened(
         alert.rule, person.display_name, hours, alert.explanation, alert.explained_by == "llm", ack_url, str(alert.id)
     )
-    sent = notifiers[contact.channel].send(contact.address, message)
+    sent = _send(contact, message, notifiers)
     _record(conn, alert, contact, kind, "sent" if sent else "failed", ack_hash if sent else None, now)
     return sent
+
+
+def _send(contact: Contact, message: messages.Message, notifiers: Mapping[str, Notifier]) -> bool:
+    """Send one message to one contact, on their channel (a phone notification needs its keys too)."""
+    address = contacts.delivery_address(contact)
+    return address is not None and notifiers[contact.channel].send(address, message)
 
 
 def _notify(
@@ -289,9 +295,10 @@ def _notify(
     now: datetime,
 ) -> None:
     """Send an update (acknowledged, resolved) to contacts; not repeated if it fails."""
+    message = replace(message, alert_id=str(alert.id))  # a phone notification opens the alert
     for contact in targets:
         if contact.address is not None:
-            sent = notifiers[contact.channel].send(contact.address, message)
+            sent = _send(contact, message, notifiers)
             _record(conn, alert, contact, kind, "sent" if sent else "failed", None, now)
 
 

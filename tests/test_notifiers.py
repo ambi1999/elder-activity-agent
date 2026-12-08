@@ -7,7 +7,7 @@ import json
 
 import httpx
 
-from app import notifiers
+from app import notifiers, webpush
 from app.messages import Message
 from app.settings import load_settings
 
@@ -54,8 +54,10 @@ def test_email_goes_through_resend():
 def test_without_secrets_messages_are_only_logged(monkeypatch, caplog):
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.delenv("WEB_PUSH_PRIVATE_KEY", raising=False)
     built = notifiers.build(load_settings(environ={}))
     assert isinstance(built["telegram"], notifiers.ConsoleNotifier)
+    assert isinstance(built["push"], notifiers.ConsoleNotifier)
     with caplog.at_level("INFO"):
         assert built["email"].send("son@example.com", MESSAGE) is True
     assert "son@example.com" not in caplog.text
@@ -64,6 +66,8 @@ def test_without_secrets_messages_are_only_logged(monkeypatch, caplog):
 def test_with_secrets_the_real_notifiers_are_used(monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "bot-token-for-tests")
     monkeypatch.setenv("RESEND_API_KEY", "re_key_for_tests")
+    monkeypatch.setenv("WEB_PUSH_PRIVATE_KEY", webpush.new_private_key())
     built = notifiers.build(load_settings(environ={}))
     assert isinstance(built["telegram"], notifiers.TelegramNotifier)
     assert isinstance(built["email"], notifiers.EmailNotifier)
+    assert isinstance(built["push"], notifiers.PushNotifier)

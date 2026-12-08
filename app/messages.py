@@ -26,12 +26,17 @@ class Message:
         ack_url: For emails about an open alert, the one-time "I'm checking" link.
         ack_alert_id: For Telegram messages about an open alert, the alert to
             acknowledge from its "I'm checking" button.
+        alert_id: The alert it's about, if any: a phone notification opens that alert (ADR 0043).
+        urgent: True for a new or repeated "no activity" alert: on phones set to urgent it
+            makes a sound and stays on screen until tapped. Updates are never urgent.
     """
 
     subject: str
     text: str
     ack_url: str | None = None
     ack_alert_id: str | None = None
+    alert_id: str | None = None
+    urgent: bool = False
 
 
 def clock(moment: datetime, timezone: str) -> str:
@@ -76,6 +81,8 @@ def opened(
         text=f"{explanation}{note}{action}",
         ack_url=ack_url,
         ack_alert_id=alert_id,
+        alert_id=alert_id,
+        urgent=rule == INACTIVITY,
     )
 
 
@@ -91,6 +98,15 @@ def resolved(rule: str, person: str, at: datetime, timezone: str) -> Message:
     """Tells everyone the alert is over."""
     what = "Activity resumed" if rule == INACTIVITY else f"{person}'s phone is sending data again"
     return Message(subject=f"All clear: {person}", text=f"{what} at {clock(at, timezone)}. Alert closed.")
+
+
+def push_test(person: str) -> Message:
+    """The test notification a family member sends to their own phone (ADR 0043)."""
+    return Message(
+        subject="Test: alerts arrive like this",
+        text=f"Alerts about {person} will arrive on this phone like this. Tap one to see it and say you're checking.",
+        urgent=True,
+    )
 
 
 def confirm_email(name: str, link: str, minutes: int) -> Message:

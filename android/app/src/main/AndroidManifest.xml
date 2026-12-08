@@ -9,6 +9,9 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Alerts as notifications (ADR 0043): Android 13 and newer asks the family member first. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Find a browser that can show the site (Android 11+ package visibility). -->
     <queries>
         <intent>
@@ -76,6 +79,15 @@
             </intent-filter>
         </activity>
 
+        <!--
+          Asks Android for permission to show notifications when the website asks (Settings, Alerts on this
+          phone), so the browser can show the site's notifications as this app's (notification delegation).
+        -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Hands the splash image to the browser. -->
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -92,6 +104,10 @@
             android:name="com.google.androidbrowserhelper.trusted.DelegationService"
             android:enabled="true"
             android:exported="true">
+            <!-- The status bar icon for the site's notifications. -->
+            <meta-data
+                android:name="android.support.customtabs.trusted.SMALL_ICON"
+                android:resource="@drawable/ic_notification" />
             <intent-filter>
                 <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
                 <category android:name="android.intent.category.DEFAULT" />

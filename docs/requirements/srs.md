@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.15 |
+| **Document version** | 1.16 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
 | **Date** | 2026-12-08 |
 | **Owner** | Ambi |
@@ -168,8 +168,8 @@ flowchart LR
 | UC-4 Add or remove a phone | Name it → setup code shown once → phone connects; or Remove | EA-FR-HH-003 to 006, EA-FR-MAN-001 |
 | UC-5 Manage | Alert times, contacts, members, add a person, profile | EA-FR-MAN-002 to 007, EA-FR-CON-001 to 004 |
 | UC-6 Send readings | Phone posts a batch → stored once → answer | EA-FR-ING-001 to 010 |
-| UC-7 Check and send alerts | Every 5 minutes: rules → open, deliver, repeat, resolve | EA-FR-RUL-001 to 005, EA-FR-ALR-001 to 009, EA-FR-EXP-001 to 003 |
-| UC-8 Acknowledge | "I'm checking" by email link, Telegram button or web | EA-FR-ALR-005 |
+| UC-7 Check and send alerts | Every 5 minutes: rules → open, deliver (email, Telegram, phone notification), repeat, resolve | EA-FR-RUL-001 to 005, EA-FR-ALR-001 to 010, EA-FR-EXP-001 to 003 |
+| UC-8 Acknowledge | "I'm checking" by email link, Telegram button, or web (where a phone notification opens) | EA-FR-ALR-005, EA-FR-ALR-011 |
 
 ### 3.2 Ingestion (ING)
 
@@ -408,6 +408,26 @@ If checking or alerting for one person fails, then the service shall still check
 Priority: Should | Release: W1 | Stories: E-1 | Verification: T | Status: Implemented
 
 If sending an alert to a contact fails, then the service shall try again at the next checks, up to 6 failures per contact and alert.
+
+#### EA-FR-ALR-010 Alerts as phone notifications
+
+Priority: Must | Release: W1 | Stories: E-1, E-3 | Verification: T, D | Status: Implemented
+
+A signed-in member shall be able to turn on alerts as notifications on their own phone, in Settings, for every household they belong to, and turn them off again. Each phone shall be urgent (sound, stays on screen until tapped), normal or quiet (no sound), urgent by default, and the member shall be able to send it a test. Only a new or repeated "no activity" alert shall be urgent; someone checking, the all clear and phone problems shall arrive as normal. Notifications shall be encrypted for the phone and signed with the site's key, so the push service can't read them (ADR 0043). A phone the push service reports gone shall be forgotten.
+
+*Acceptance criteria*
+
+- Given a member's phone with alerts on, when an inactivity alert opens, then it receives an urgent notification that opens the alert, alongside the email contacts.
+- Given someone says "I'm checking", then every phone with alerts on receives "Son is checking on Mum" as a normal notification.
+- Given a phone set to quiet, then its notifications make no sound.
+- Given the push service answers 404 or 410, then the phone is removed at the next check.
+- Given a member leaves a household, then their phone gets no more of its alerts.
+
+#### EA-FR-ALR-011 The alert fills the screen
+
+Priority: Should | Release: W1 | Stories: E-3 | Verification: T, D | Status: Implemented
+
+An open alert's page shall fill most of the screen in red (amber for a phone problem), with the headline, since when, and one large button, "I'm checking on Mum", which acknowledges it (EA-FR-ALR-005).
 
 ### 3.6 Explanations (EXP)
 
@@ -1407,3 +1427,4 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.13 | 2026-12-06 | EA-FR-RUL-002: using the phone (unlocked, or picked up with the screen on) counts as activity; the screen lighting up by itself doesn't (ADR 0041, protocol 1.2.0) |
 | 1.14 | 2026-12-07 | EA-NFR-USE-001: four looks chosen in Settings, "clear" by default: Inter, larger text, stronger contrast, a solid current tab (ADR 0042) |
 | 1.15 | 2026-12-08 | EA-NFR-USE-001: every form stars the fields that must be filled in, and marks the field with a problem, with a message naming it |
+| 1.16 | 2026-12-08 | New EA-FR-ALR-010 alerts as phone notifications (web push; urgent, normal or quiet per phone) and EA-FR-ALR-011 the open alert fills the screen (ADR 0043) |

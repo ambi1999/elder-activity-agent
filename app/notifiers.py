@@ -1,4 +1,4 @@
-"""Sending messages by Telegram and email (ADR 0026).
+"""Sending messages by Telegram, email and phone notification (ADR 0026, ADR 0043).
 
 Each channel has a ``Notifier``: ``send(address, message)`` returns True if
 the message was accepted for delivery. Which notifier is used depends on
@@ -6,17 +6,21 @@ whether the channel's secret is set:
 
 - ``TELEGRAM_BOT_TOKEN`` set: real Telegram messages; otherwise logged only.
 - ``RESEND_API_KEY`` set: real emails through Resend; otherwise logged only.
+- ``WEB_PUSH_PRIVATE_KEY`` set: real phone notifications (web push); otherwise logged only.
 
 "Logged only" (``ConsoleNotifier``) lets everything be developed and tested
 without accounts. Logs never contain addresses, chat ids or tokens.
 """
 
+import json
 import logging
 import os
 from typing import Protocol
 
 import httpx
+from cryptography.hazmat.primitives.asymmetric import ec
 
+from app import webpush
 from app.messages import EMAIL_FOOTER, Message
 from app.settings import Settings
 
@@ -128,11 +132,85 @@ class EmailNotifier:
         return True
 
 
+class PushNotifier:
+    """Sends phone notifications by web push (ADR 0043).
+
+    The address is the JSON from ``app.contacts.delivery_address``: the phone's
+    push service address, its keys and how loud it should be. Each message is
+    encrypted for that phone and signed with the site's key, so the push service
+    (Google, Apple or Mozilla) carries it without being able to read it.
+
+    A phone whose push service answers 404 or 410 no longer takes notifications
+    (the app was removed, or they were blocked): its address goes into ``gone``,
+    and the alert check removes it.
+
+    Args:
+        key: The site's key (``WEB_PUSH_PRIVATE_KEY``).
+        subject: How push services can reach the site: its public https address.
+        client: HTTP client, passed in so tests can replace it.
+    """
+
+    channel = "push"
+    TTL_SECONDS = 6 * 3600  # undelivered after 6 hours (phone off): dropped, it would be old news
+
+    def __init__(self, key: ec.EllipticCurvePrivateKey, subject: str, client: httpx.Client | None = None) -> None:
+        self._key = key
+        self._subject = subject
+        self._client = client or httpx.Client(timeout=TIMEOUT)
+        self.gone: set[str] = set()
+
+    def send(self, address: str, message: Message) -> bool:
+        """Encrypt and send one notification. Returns True if the push service accepted it."""
+        target = json.loads(address)
+        subscription = webpush.Subscription(target["endpoint"], target["p256dh"], target["auth"])
+        level = target.get("level") or "urgent"
+        urgent = message.urgent and level == "urgent"
+        body = webpush.encrypt(subscription, json.dumps(push_payload(message, level)).encode())
+        headers = {
+            "Authorization": webpush.vapid_header(self._key, subscription.endpoint, self._subject),
+            "Content-Encoding": "aes128gcm",
+            "Content-Type": "application/octet-stream",
+            "TTL": str(self.TTL_SECONDS),
+            "Urgency": "high" if urgent else "normal",
+        }
+        if message.alert_id:
+            # A newer message about the same alert replaces one still waiting for the phone.
+            headers["Topic"] = message.alert_id.replace("-", "")
+        try:
+            response = self._client.post(subscription.endpoint, content=body, headers=headers)
+        except httpx.HTTPError as err:
+            log.warning("Push failed: %s", type(err).__name__)  # never the address: it identifies the phone
+            return False
+        if response.status_code in (404, 410):
+            self.gone.add(subscription.endpoint)
+            log.info("Push service says a phone no longer takes notifications")
+            return False
+        if response.status_code not in (200, 201, 202):
+            log.warning("Push service returned %s", response.status_code)
+            return False
+        return True
+
+
+def push_payload(message: Message, level: str) -> dict[str, object]:
+    """What the phone's service worker (app/static/sw.js) shows: title, words, where a tap goes, how loud."""
+    body = message.text if len(message.text) <= 300 else message.text[:297].rstrip() + "…"
+    return {
+        "title": message.subject,
+        "body": body,
+        "url": f"/alerts/{message.alert_id}" if message.alert_id else "/settings#push",
+        "tag": message.alert_id or "elder-activity",
+        "urgent": message.urgent and level == "urgent",
+        "silent": level == "quiet",
+    }
+
+
 def build(settings: Settings) -> dict[str, Notifier]:
     """The notifier for each channel, real if its secret is set, logged-only otherwise."""
     token = os.getenv("TELEGRAM_BOT_TOKEN")
     api_key = os.getenv("RESEND_API_KEY")
+    push_key = webpush.site_key()
     return {
         "telegram": TelegramNotifier(token) if token else ConsoleNotifier("telegram"),
         "email": EmailNotifier(api_key, settings.email.from_address) if api_key else ConsoleNotifier("email"),
+        "push": PushNotifier(push_key, settings.server.public_url) if push_key else ConsoleNotifier("push"),
     }
