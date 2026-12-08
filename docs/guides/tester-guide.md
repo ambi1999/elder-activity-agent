@@ -98,6 +98,8 @@ Please try what you can, and note anything confusing or wrong:
 - [ ] On the website: **Settings** (who gets alerts, quiet hours), and inviting another family member.
 - [ ] On the phone: **Settings** shows **Phone checks** (permissions, battery); **About and privacy** shows the privacy policy; **Family** shows what is shared.
 - [ ] On the website: **Why?** and **Detailed readings** make sense to you.
+- [ ] On your own phone: **Settings → Alerts on this phone → Turn on alerts on this phone**, then **Send a test**. Does it arrive, and can you hear it? Try **Urgent**, **Normal** and **Quiet**. On iPhone, add the website to the Home Screen first (Safari → Share → Add to Home Screen).
+- [ ] When an alert arrives, tap it and press **I'm checking on Mum**: do the others get "… is checking on Mum"?
 
 ## Sending feedback
 
