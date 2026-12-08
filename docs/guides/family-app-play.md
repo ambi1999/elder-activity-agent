@@ -62,10 +62,32 @@ Then delete `family-upload.b64`. Never paste the passwords or the file into chat
    | Data safety | See below |
    | Financial features, government app | None / No |
 
-4. **Store listing**: the icon (512 × 512) and feature graphic (1024 × 500) from the pull request, at least two phone screenshots of the website (sign-in, a person's day), and:
-   - Short description: "For families: see that an older relative's day is going as usual."
-   - Full description, first lines: "For family members. Installing on the phone of the person you look after? Get Elder Activity Sensor instead. Elder Activity lets families see that an older person's day is going as usual, from the steps, movement and battery of their phone, and alerts you if something looks unusual. Their phone needs the Elder Activity Sensor app, connected with a setup code from this app. Sign in with the code we email you. Elder Activity is not a medical device or an emergency service: in an emergency, call 000."
-   - Category: Health & Fitness. Contact email: the support address.
+4. **Store listing** (Grow → Store presence → Main store listing). Category: Health & Fitness; contact email: the support address; website: `https://elderactivity.techdatainnovate.com.au`.
+   - **App name:** Elder Activity
+   - **Short description** (80 characters at most): See that Mum or Dad's day is going as usual, and know if something looks wrong.
+   - **Full description:**
+
+     > For family members. Installing on the phone of the person you look after? Get Elder Activity Sensor instead.
+     >
+     > Elder Activity shows you, at a glance, that Mum or Dad's day is going as usual, from the phone they already carry. No cameras, no wearables, and it never records where they are.
+     >
+     > • Today: whether all is OK, when they were last active, their steps and active hours.
+     > • This week: steps, when they got up and went to bed, and how often they woke in the night.
+     > • Alerts: if there's no activity for longer than usual while they're normally awake, or their phone stops sending, you're told by email or Telegram.
+     > • Why? Every status shows exactly what counted. Using the phone counts (unlocking or picking it up); a message lighting up the screen doesn't.
+     > • The whole family can share the looking-after.
+     > • Easy to read: choose your look in Settings: Clear, Big text, Navy or Classic.
+     >
+     > Their phone runs the free Elder Activity Sensor app, set up with a code you send them. By invitation: you'll get an email to sign in.
+     >
+     > How it works, with pictures: https://elderactivity.techdatainnovate.com.au/guide
+     >
+     > Elder Activity is a wellness aid, not a medical device or an emergency service. In an emergency, call 000.
+
+   - **App icon** (512 × 512): [`docs/store/family-icon-512.png`](../store/family-icon-512.png), the same as the launcher icon.
+   - **Feature graphic** (1024 × 500): [`docs/store/family-feature-1024x500.png`](../store/family-feature-1024x500.png).
+   - **Phone screenshots** (2 to 8), in the Clear look: the overview, Mum's Today, This week and Detailed readings. Use the demo family (Admin → Create or refresh the demo family): no real person's data.
+   - **Release notes** for the first release: "First release. See that Mum or Dad's day is going as usual, with alerts by email or Telegram if something looks unusual. By invitation: you'll get an email to sign in."
 5. **Countries**: Australia only, for each track.
 
 ### A review sign-in for Google
