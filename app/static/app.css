@@ -203,6 +203,7 @@ a.chip.on { color: var(--on-primary); background: var(--primary); border-color: 
   .side, .tabs, .top .iconbtn, .acct, .skip, .foot { display: none !important; }
   .content, .main { max-width: none !important; }
   .card { break-inside: avoid; }
+  h2 { break-after: avoid; }
   .gstep { flex-wrap: nowrap; border-color: #ccc; }
   .gshot { flex: none; width: 170px; }
   a { color: inherit; }

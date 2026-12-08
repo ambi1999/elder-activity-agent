@@ -16,7 +16,9 @@
   <p>There are two parts: <a href="#family">the family</a> sees their day on this website or in the
     {{ brand.product.name }} app, and <a href="#phone">their own phone</a> runs {{ sensor_app.name }}.
     It takes about 10 minutes to set up.</p>
-  <p class="muted small">The pictures are illustrations; your screens may look slightly different.</p>
+  <p><b>Text hard to read?</b> Both apps have four looks: on the website or family app, and on the phone, open
+    <b>Settings</b>, then <b>Look</b>, and choose <b>Big text</b> (or Clear, Navy, Classic).</p>
+  <p class="muted small">The pictures are illustrations in the Clear look; your screens may look slightly different.</p>
 </div>
 
 <h2 id="family">For the family</h2>
@@ -47,9 +49,11 @@
   woke in the night. It helps spot a day or a night that's not like the others.</p>
 {% endcall %}
 
-{% call step(5, "See every reading", "family-5-detailed-readings.png", "Detailed readings: charts of steps, light and the screen through the day") %}
+{% call step(5, "See every reading", "family-5-detailed-readings.png", "Detailed readings: charts of steps and phone use through the day, with a choice of day") %}
 <p><b>Detailed readings</b> shows everything the phone sent, as charts through the day and hour by hour:
-  steps, the screen, walking about, room light, movement and battery.</p>
+  steps, <b>phone used</b>, walking about, room light, movement and battery.</p>
+<p>A screen that <b>lit up by itself</b>, such as for a message while the phone lay still, is shown but not
+  counted: it doesn't mean anyone saw it.</p>
 {% endcall %}
 
 {% call step(6, "Choose who is told, and when", none, "") %}
@@ -97,13 +101,18 @@
 <p>Day to day, Mum just <b>carries her phone</b> as usual and <b>charges it overnight</b>. There's nothing else to do.</p>
 {% endcall %}
 
-{% call step(7, "If something isn't right", "phone-7-settings.png", "Settings: Phone checks, with permissions and battery both ticked") %}
+{% call step(7, "Settings: checks, look and help", "phone-7-settings.png", "Settings: Phone checks ticked, the four looks with Clear chosen, and How to use this app") %}
 <p>Open <b>Settings</b>. <b>Phone checks</b> show whether the app has what it needs; tap <b>Fix</b> next to
-  anything that isn't ticked. <b>Settings, How to use this app</b> opens this guide.</p>
+  anything that isn't ticked.</p>
+<p>Under <b>Look</b>, choose <b>Big text</b> if the words are hard to read. <b>How to use this app</b> opens
+  this guide.</p>
 {% endcall %}
 
 <h2 id="questions">Questions</h2>
 <div class="card">
+  <p><b>What counts as activity?</b> Steps, the phone sensing walking, and using the phone: unlocking it, or
+    picking it up with the screen on. A message lighting up the screen while the phone lies still doesn't
+    count, so a busy family chat can't hide that she hasn't been active. <b>Why?</b> on her page shows the details.</p>
   <p><b>Does it track where she is?</b> No. The app never records location.</p>
   <p><b>What if her phone is off or flat?</b> The family sees <b>Phone not sending</b> (amber) and can be told, so
     someone can check. It's about the phone, not about her.</p>
