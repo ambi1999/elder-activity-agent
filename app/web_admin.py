@@ -16,7 +16,7 @@ Pages:
     POST /admin/households/{id}/rejoined         undo "left" (it stays stopped until resumed)
     POST /admin/households/{id}/delete           delete it and everything about it (needs its name typed);
                                                  owners are emailed (ADR 0034)
-    GET  /admin/families/new                     form;  POST  create a household, its person and its owner
+    GET  /admin/families/new                     form;  POST  create a household, its person (optional) and owner
 """
 
 from datetime import date, timedelta
@@ -428,14 +428,16 @@ def _family_problems(form: dict[str, str]) -> dict[str, str]:
     problems: dict[str, str] = {}
     if not 1 <= len(form["household"].strip()) <= 60:
         problems["f-household"] = "Enter the household name, up to 60 characters."
-    if not 1 <= len(form["person"].strip()) <= 60:
-        problems["f-person"] = "Enter the name of the person looked after, up to 60 characters."
-    forms.check(
-        problems,
-        "f-timezone",
-        lambda: households.check_timezone(form["timezone"].strip()),
-        "Choose where they live from the list, such as Australia/Brisbane.",
-    )
+    # The person is optional: without one, the owner adds the people they look after after signing in.
+    if len(form["person"].strip()) > 60:
+        problems["f-person"] = "Shorten the name of the person looked after to 60 characters or fewer."
+    if form["person"].strip():
+        forms.check(
+            problems,
+            "f-timezone",
+            lambda: households.check_timezone(form["timezone"].strip()),
+            "Choose where they live from the list, such as Australia/Brisbane.",
+        )
     if not 1 <= len(form["owner_name"].strip()) <= 60:
         problems["f-owner_name"] = "Enter the owner's name, up to 60 characters."
     forms.check(
@@ -506,7 +508,8 @@ def admin_family_create(
         until = _paid_until(paid_until)
         with db.get_engine().begin() as conn:
             new_household = households.create_household(conn, household.strip())
-            households.add_person(conn, new_household.id, person.strip(), timezone.strip())
+            if person.strip():
+                households.add_person(conn, new_household.id, person.strip(), timezone.strip())
             owner = auth.add_user(conn, owner_email, owner_name.strip())
             auth.add_member(conn, owner.id, new_household.id, "owner")
             row = admin.find_household(conn, new_household.id)

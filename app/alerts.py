@@ -43,12 +43,17 @@ Explainer = Callable[[rules.Finding, explain.Facts, str, int], explain.Explanati
 
 @dataclass(frozen=True)
 class Person:
-    """Someone with at least one active phone."""
+    """Someone with at least one active phone.
+
+    Attributes:
+        phone: A number to call them, added to alert emails and Telegram messages (ADR 0044).
+    """
 
     id: uuid.UUID
     household_id: uuid.UUID
     display_name: str
     timezone: str
+    phone: str | None = None
 
 
 @dataclass(frozen=True)
@@ -141,7 +146,7 @@ def people_to_check(conn: Connection) -> list[Person]:
     """Everyone with at least one active phone, in a household that isn't stopped (ADR 0032) or a demo (ADR 0039)."""
     rows = conn.execute(
         text("""
-            SELECT DISTINCT p.id, p.household_id, p.display_name, p.timezone
+            SELECT DISTINCT p.id, p.household_id, p.display_name, p.timezone, p.phone
             FROM people p JOIN devices d ON d.person_id = p.id JOIN households h ON h.id = p.household_id
             WHERE d.status = 'active' AND h.status = 'active' AND NOT h.demo
             ORDER BY p.id
@@ -212,14 +217,14 @@ def find_alert(conn: Connection, alert_id: uuid.UUID) -> tuple[Alert, Person] | 
     row = conn.execute(
         text("""
             SELECT a.id, a.person_id, a.rule, a.status, a.since, a.explanation, a.explained_by, a.resends,
-                   p.household_id, p.display_name, p.timezone
+                   p.household_id, p.display_name, p.timezone, p.phone
             FROM alerts a JOIN people p ON p.id = a.person_id WHERE a.id = :id
         """),
         {"id": alert_id},
     ).first()
     if row is None:
         return None
-    return Alert(*row[:8]), Person(row[1], row[8], row[9], row[10])
+    return Alert(*row[:8]), Person(row[1], row[8], row[9], row[10], row[11])
 
 
 # ---------------------------------------------------------------------------
@@ -274,6 +279,8 @@ def _deliver_alert(
     message = messages.opened(
         alert.rule, person.display_name, hours, alert.explanation, alert.explained_by == "llm", ack_url, str(alert.id)
     )
+    if person.phone:  # emails and Telegram only: phone notifications show on lock screens (ADR 0044)
+        message = replace(message, call=messages.call_line(person.display_name, person.phone))
     sent = _send(contact, message, notifiers)
     _record(conn, alert, contact, kind, "sent" if sent else "failed", ack_hash if sent else None, now)
     return sent

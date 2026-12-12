@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "_form.html" as f with context %}
+{% block content %}
+{# ADR 0044: who they are, where they live, and a number to call them from an alert. Owners change these;
+   viewers see them. #}
+{% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
+{% if person.can_change %}
+<form method="post" action="/people/{{ person.id }}/details" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {{ f.summary() }}
+  {{ f.required_note() }}
+  <div class="field{{ f.bad('d-name') }}">{{ f.label('d-name', 'Their name') }}
+    <input id="d-name" name="name" value="{{ form.name }}" maxlength="60" required{{ f.aria('d-name', 'd-name-hint') }}>{{ f.message('d-name') }}
+    <p class="muted small" id="d-name-hint">A first name or nickname is enough. It's shown in alerts.</p></div>
+  <div class="field{{ f.bad('d-tz') }}">{{ f.label('d-tz', 'Where they live (timezone)') }}
+    <input id="d-tz" name="timezone" list="zones" value="{{ form.timezone }}" required autocomplete="off"{{ f.aria('d-tz', 'd-tz-hint') }}>{{ f.message('d-tz') }}
+    <datalist id="zones">{% for z in zones %}<option value="{{ z }}">{% endfor %}</datalist>
+    <p class="muted small" id="d-tz-hint">Their waking hours and alerts follow this time zone.</p></div>
+  <div class="field{{ f.bad('d-phone') }}">{{ f.label('d-phone', 'Phone to call (optional)', required=false) }}
+    <input id="d-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" value="{{ form.phone }}" maxlength="30" placeholder="e.g. 0412 345 678"{{ f.aria('d-phone', 'd-phone-hint') }}>{{ f.message('d-phone') }}
+    <p class="muted small" id="d-phone-hint">So family and carers can call them straight from an alert. Members see it, and it's in alert emails, but never in phone notifications.</p></div>
+  <button class="btn" type="submit">Save</button>
+</form>
+{% else %}
+<div class="card">
+  <div class="row"><span>Name</span><b>{{ person.display_name }}</b></div>
+  <div class="row"><span>Time zone</span><b>{{ person.timezone }}</b></div>
+  <div class="row"><span>Phone to call</span><b>{% if person.phone %}<a href="tel:{{ person.phone | dial }}">{{ person.phone }}</a>{% else %}Not added{% endif %}</b></div>
+</div>
+<p class="muted">Only an owner of {{ person.household_name }} can change these.</p>
+{% endif %}
+{% endblock %}

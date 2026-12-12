@@ -83,7 +83,8 @@ class TelegramNotifier:
 
     def send(self, address: str, message: Message) -> bool:
         """Send to a chat id, with an "I'm checking" button for open alerts."""
-        payload: dict[str, object] = {"chat_id": address, "text": f"{message.subject}\n\n{message.text}"}
+        words = f"{message.subject}\n\n{message.text}" + (f"\n\n{message.call}" if message.call else "")
+        payload: dict[str, object] = {"chat_id": address, "text": words}
         if message.ack_alert_id:
             button = {"text": "I'm checking", "callback_data": f"ack:{message.ack_alert_id}"}
             payload["reply_markup"] = {"inline_keyboard": [[button]]}
@@ -119,7 +120,8 @@ class EmailNotifier:
 
     def send(self, address: str, message: Message) -> bool:
         """Send a plain-text email, with the notice that this isn't an emergency service at the end."""
-        body = f"{message.text}\n\n--\n{EMAIL_FOOTER}"
+        call = f"\n\n{message.call}" if message.call else ""
+        body = f"{message.text}{call}\n\n--\n{EMAIL_FOOTER}"
         payload = {"from": self._from, "to": [address], "subject": message.subject, "text": body}
         try:
             response = self._client.post("https://api.resend.com/emails", json=payload, headers=self._headers)

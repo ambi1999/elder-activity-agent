@@ -227,3 +227,8 @@ a.chip.on { color: var(--on-primary); background: var(--primary); border-color: 
 .alertfull .btn { min-height: 64px; font-size: 1.2rem; margin: 8px 0 0; }
 .alertfull.red .btn { background: #fff; color: #B3261E; border-color: #fff; }
 .alertfull.amber .btn { background: #3D2600; color: #fff; border-color: #3D2600; }
+/* A call button inside the open alert (ADR 0044): outlined, so "I'm checking" stays the main action. */
+.alertfull .btn.call { margin-top: 0; }
+.alertfull.red .btn.call { background: transparent; color: #fff; border: 2px solid #fff; }
+.alertfull.amber .btn.call { background: transparent; color: #3D2600; border: 2px solid #3D2600; }
+.btn.call { overflow-wrap: anywhere; }

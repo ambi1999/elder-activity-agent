@@ -13,6 +13,7 @@ Pages (``{id}`` is the person):
     POST /people/{id}/phones/{phone}/new-code  a waiting phone gets a new setup code (the old one stops)
     GET  /people/{id}/phones/{phone}/status the page with the QR code asks whether the phone has connected
     POST /people/{id}/phones/{phone}/remove the phone's token stops working
+    GET  /people/{id}/details               name, time zone and a phone number to call;  POST saves (ADR 0044)
     GET  /people/{id}/alert-times           waking hours and how long before alerting;  POST saves (story E-5)
     GET  /people/{id}/contacts              who gets alerts;  POST .../contacts/add, .../contacts/{c}/remove
     GET  /people/{id}/members               who can see the household;  POST .../members/invite,
@@ -349,6 +350,64 @@ def _hhmm(value: str) -> time:
         raise ValueError("Enter times like 08:00.") from err
 
 
+# ---------------------------------------------------------------------------
+# Details: name, time zone and a phone number to call (ADR 0044)
+# ---------------------------------------------------------------------------
+
+
+def _details_problems(name: str, timezone: str, phone: str) -> dict[str, str]:
+    """What's wrong with the Details form, by field id, in the form's order; empty if nothing."""
+    problems: dict[str, str] = {}
+    if not 1 <= len(name.strip()) <= 60:
+        problems["d-name"] = "Enter their name, up to 60 characters. A first name or nickname is enough."
+    forms.check(
+        problems,
+        "d-tz",
+        lambda: households.check_timezone(timezone.strip()),
+        "Choose where they live from the list, such as Australia/Brisbane.",
+    )
+    forms.check(problems, "d-phone", lambda: households.tidy_phone(phone))
+    return problems
+
+
+@router.get("/people/{person_id}/details", response_class=HTMLResponse, include_in_schema=False)
+def details_page(request: Request, person_id: str, done: str = "") -> Response:
+    """Their name, time zone and the number to call them: owners change them, viewers see them."""
+    found = _person(request, person_id)
+    if isinstance(found, Response):
+        return found
+    session, person = found
+    form = {"name": person.display_name, "timezone": person.timezone, "phone": person.phone or ""}
+    context = _base(person, "Details", form=form, zones=TIMEZONES, notice=DONE.get(done, ""))
+    return render(request, "person_details.html", context, session)
+
+
+@router.post("/people/{person_id}/details", response_class=HTMLResponse, include_in_schema=False)
+def details_save(
+    request: Request,
+    person_id: str,
+    csrf: str = Form(""),
+    name: str = Form(""),
+    timezone: str = Form(""),
+    phone: str = Form(""),
+) -> Response:
+    """Save the details (owners only)."""
+    found = _person(request, person_id)
+    if isinstance(found, Response):
+        return found
+    session, person = found
+    if (problem := _form_refused(request, session, person, csrf)) is not None:
+        return problem
+    problems = _details_problems(name, timezone, phone)
+    if not problems:
+        with db.get_engine().begin() as conn:
+            households.update_person(conn, person.id, name.strip(), timezone.strip(), phone)
+        return go(f"/people/{person.id}/details?done=saved")
+    form = {"name": name, "timezone": timezone, "phone": phone}
+    context = _base(person, "Details", form=form, zones=TIMEZONES, problems=problems, notice="")
+    return render(request, "person_details.html", context, session, status=400)
+
+
 @router.get("/people/{person_id}/alert-times", response_class=HTMLResponse, include_in_schema=False)
 def alert_times_page(request: Request, person_id: str, done: str = "") -> Response:
     """Waking hours and how long before each kind of alert."""
@@ -647,7 +706,7 @@ def person_add_page(request: Request) -> Response:
         "up": "/settings",
         "owned": owned,
         "zones": TIMEZONES,
-        "form": {"name": "", "timezone": TIMEZONES[0], "household": "new"},
+        "form": {"name": "", "timezone": TIMEZONES[0], "phone": "", "household": "new"},
     }
     return render(request, "person_add.html", context, session)
 
@@ -658,6 +717,7 @@ def person_add(
     csrf: str = Form(""),
     name: str = Form(""),
     timezone: str = Form(""),
+    phone: str = Form(""),
     household: str = Form("new"),
 ) -> Response:
     """Create the person, and a household for them unless one of yours was chosen."""
@@ -676,6 +736,7 @@ def person_add(
         lambda: households.check_timezone(timezone.strip()),
         "Choose where they live from the list, such as Australia/Brisbane.",
     )
+    forms.check(problems, "p-phone", lambda: households.tidy_phone(phone))
     person = None
     if not problems:
         try:
@@ -690,7 +751,7 @@ def person_add(
                     if chosen is None or chosen not in owned:
                         raise forms.FieldError("p-household", "Choose one of your households.")
                     household_id = chosen
-                person = households.add_person(conn, household_id, display_name, timezone.strip())
+                person = households.add_person(conn, household_id, display_name, timezone.strip(), phone)
         except ValueError as err:
             problems = forms.problem(err)
     if person is None:
@@ -702,7 +763,7 @@ def person_add(
             "up": "/settings",
             "owned": owned_list,
             "zones": TIMEZONES,
-            "form": {"name": name, "timezone": timezone, "household": household},
+            "form": {"name": name, "timezone": timezone, "phone": phone, "household": household},
             "problems": problems,
         }
         return render(request, "person_add.html", context, session, status=400)

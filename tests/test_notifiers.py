@@ -51,6 +51,19 @@ def test_email_goes_through_resend():
     assert json.loads(request.content)["to"] == ["son@example.com"]
 
 
+def test_email_and_telegram_add_the_number_to_call():
+    # ADR 0044: the line with the number goes after the words; phone notifications never get it.
+    with_call = Message("No activity for 4 hours: Mum", "Explanation.", call="To call Mum: 0412 345 678")
+    client, calls = recording_client()
+    notifiers.EmailNotifier("re_key_for_tests", "Elder Activity <alerts@example.com>", client).send(
+        "s@example.com", with_call
+    )
+    notifiers.TelegramNotifier("bot-token-for-tests", client).send("4242", with_call)
+    email, telegram = (json.loads(c.content) for c in calls)
+    assert "Explanation.\n\nTo call Mum: 0412 345 678\n\n--" in email["text"]
+    assert telegram["text"].endswith("Explanation.\n\nTo call Mum: 0412 345 678")
+
+
 def test_without_secrets_messages_are_only_logged(monkeypatch, caplog):
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     monkeypatch.delenv("RESEND_API_KEY", raising=False)

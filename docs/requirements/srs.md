@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document version** | 1.17 |
+| **Document version** | 1.18 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
-| **Date** | 2026-12-09 |
+| **Date** | 2026-12-13 |
 | **Owner** | Ambi |
 | **Structure** | Based on ISO/IEC/IEEE 29148:2018, tailored for an agile project; the same conventions as phone-sensor-logger's SRS |
 
@@ -311,6 +311,29 @@ Priority: Should | Release: B | Stories: - | Verification: T | Status: Implement
 
 A person shall have one phone in normal use. When a phone is added for a person who already has one, it shall replace it: a phone still waiting to connect shall stop working at once, and a connected phone shall keep sending until the new phone sends its first data, when the service shall remove it and tell whoever added the new phone. The web app shall offer "Replace phone" instead of "Add a phone" while the person has a phone (ADR 0038).
 
+#### EA-FR-HH-011 A family without a person yet
+
+Priority: Should | Release: W1 | Stories: - | Verification: T | Status: Implemented
+
+When an admin creates a family, the person looked after shall be optional. Without one, the owner's invitation shall ask them to add the people they look after, and an owner whose families have nobody in them shall see "Add the first person you look after" with an Add a person button (ADR 0044).
+
+*Acceptance criteria*
+
+- Given the Create a family form with no person, when it's sent, then the family and owner are created, the time zone isn't needed, and the invitation doesn't name anyone.
+- Given that owner signs in, then the People page offers Add a person.
+
+#### EA-FR-HH-012 A person's details and a number to call
+
+Priority: Should | Release: W1 | Stories: - | Verification: T | Status: Implemented
+
+Each person shall have a Details page where an owner can change their name and time zone and add, change or remove an optional phone number to call; other members shall see them without changing them. A number shall have 8 to 15 digits, with spaces, brackets, dashes and an optional leading +, so Australian and international numbers both fit; anything else is refused on the field with an example (ADR 0044).
+
+*Acceptance criteria*
+
+- Given an owner, when they save "0412 345 678" under Details, then it's stored and shown; an empty box removes it.
+- Given "call me", then the phone field is marked: "Enter a phone number, like 0412 345 678 or +44 20 7946 0958."
+- Given a viewer, then Details shows the values and a call link, with no form, and a change is refused.
+
 ### 3.4 Alert rules (RUL)
 
 #### EA-FR-RUL-001 No activity during waking hours
@@ -428,6 +451,12 @@ A signed-in member shall be able to turn on alerts as notifications on their own
 Priority: Should | Release: W1 | Stories: E-3 | Verification: T, D | Status: Implemented
 
 An open alert's page shall fill most of the screen in red (amber for a phone problem), with the headline, since when, and one large button, "I'm checking on Mum", which acknowledges it (EA-FR-ALR-005).
+
+#### EA-FR-ALR-012 Call them from the alert
+
+Priority: Should | Release: W1 | Stories: E-3 | Verification: T | Status: Implemented
+
+When a person has a number to call, their page and every alert about them shall show a Call button with the number, for every member; alert emails and Telegram messages shall end with "To call Mum: 0412 345 678"; phone notifications shall never include it, because they show on lock screens (ADR 0044).
 
 ### 3.6 Explanations (EXP)
 
@@ -1427,5 +1456,6 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.13 | 2026-12-06 | EA-FR-RUL-002: using the phone (unlocked, or picked up with the screen on) counts as activity; the screen lighting up by itself doesn't (ADR 0041, protocol 1.2.0) |
 | 1.14 | 2026-12-07 | EA-NFR-USE-001: four looks chosen in Settings, "clear" by default: Inter, larger text, stronger contrast, a solid current tab (ADR 0042) |
 | 1.15 | 2026-12-08 | EA-NFR-USE-001: every form stars the fields that must be filled in, and marks the field with a problem, with a message naming it |
+| 1.18 | 2026-12-13 | New EA-FR-HH-011 (a family without a person yet), EA-FR-HH-012 (Details and a number to call) and EA-FR-ALR-012 (call from the alert) (ADR 0044) |
 | 1.17 | 2026-12-09 | EA-FR-ALR-010: urgent described as Android shows it (a sound and a strong vibration; it stays in the notification list, not on screen) |
 | 1.16 | 2026-12-08 | New EA-FR-ALR-010 alerts as phone notifications (web push; urgent, normal or quiet per phone) and EA-FR-ALR-011 the open alert fills the screen (ADR 0043) |
