@@ -94,7 +94,7 @@ Then delete `family-upload.b64`. Never paste the passwords or the file into chat
      ```text
      Alerts on your phone:
      • Get a notification as soon as there's an alert. Turn it on in Settings, then Alerts on this phone.
-     • Choose Urgent (sound, stays on screen until tapped), Normal or Quiet, and send yourself a test.
+     • Choose Urgent (sound and a strong vibration), Normal or Quiet, and send yourself a test.
      • Tap an alert, then press "I'm checking" so the rest of the family knows.
      ```
 5. **Countries**: Australia only, for each track.

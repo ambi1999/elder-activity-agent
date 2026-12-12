@@ -28,7 +28,7 @@ class Message:
             acknowledge from its "I'm checking" button.
         alert_id: The alert it's about, if any: a phone notification opens that alert (ADR 0043).
         urgent: True for a new or repeated "no activity" alert: on phones set to urgent it
-            makes a sound and stays on screen until tapped. Updates are never urgent.
+            makes a sound and a strong vibration, sent as high priority. Updates are never urgent.
     """
 
     subject: str

@@ -103,6 +103,7 @@
     var onBtn = document.getElementById('push-on');
     var levels = document.getElementById('push-levels');
     var note = document.getElementById('push-note');
+    var sound = document.getElementById('push-sound');
     var actions = document.getElementById('push-actions');
     var agent = navigator.userAgent;
     var apple = /iPhone|iPad|iPod/.test(agent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -129,7 +130,7 @@
     }
     function show(on, level, words) {
       onBtn.hidden = on;
-      levels.hidden = note.hidden = actions.hidden = !on;
+      levels.hidden = note.hidden = sound.hidden = actions.hidden = !on;
       if (on) {
         var radio = levels.querySelector('input[value="' + level + '"]');
         if (radio) radio.checked = true;
