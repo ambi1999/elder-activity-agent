@@ -18,7 +18,7 @@
 <ul class="list">
   {% for p in people %}<li class="item"><span class="grow"><b>{{ p.display_name }}</b><small>{{ p.timezone }} · {{ p.phones }} phone{{ "" if p.phones == 1 else "s" }}{% if p.last_data_at %} · last data {{ ago(p.last_data_at, now) }}{% endif %}</small></span></li>{% endfor %}
 </ul>
-{% else %}<div class="card empty">No person yet.</div>{% endif %}
+{% else %}<div class="card empty">Nobody added yet. The owner adds the people they look after after signing in.</div>{% endif %}
 
 <h2>Members</h2>
 {% if members %}

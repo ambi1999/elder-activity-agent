@@ -9,6 +9,7 @@ QR code, in phone-sensor-logger's provisioning v1 format. The QR code contains
 the device token, so it is a secret: it is shown once and never stored or logged.
 """
 
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -36,12 +37,17 @@ class Household:
 
 @dataclass(frozen=True)
 class Person:
-    """The person being looked after, who carries the phone."""
+    """The person being looked after, who carries the phone.
+
+    Attributes:
+        phone: A number to call them, or None (ADR 0044).
+    """
 
     id: uuid.UUID
     household_id: uuid.UUID
     display_name: str
     timezone: str
+    phone: str | None = None
 
 
 @dataclass(frozen=True)
@@ -79,28 +85,80 @@ def create_household(conn: Connection, name: str) -> Household:
     return Household(*row)
 
 
-def add_person(conn: Connection, household_id: uuid.UUID, display_name: str, timezone: str) -> Person:
+PHONE_PROBLEM = "Enter a phone number, like 0412 345 678 or +44 20 7946 0958."
+_PHONE_CHARACTERS = re.compile(r"\+?[0-9 ()\-]+")
+
+
+def tidy_phone(typed: str) -> str | None:
+    """A phone number as typed, with spaces tidied; None when it's empty (ADR 0044).
+
+    Australian and international numbers are both accepted: digits, spaces,
+    brackets and dashes, an optional leading +, and 8 to 15 digits.
+
+    Raises:
+        ValueError: If it doesn't look like a phone number.
+    """
+    phone = " ".join(typed.split())
+    if not phone:
+        return None
+    digits = sum(c.isdigit() for c in phone)
+    if not _PHONE_CHARACTERS.fullmatch(phone) or not 8 <= digits <= 15 or len(phone) > 30:
+        raise ValueError(PHONE_PROBLEM)
+    return phone
+
+
+def dial(phone: str) -> str:
+    """The number for a tel: link: its digits, with the leading + if it has one."""
+    digits = "".join(c for c in phone if c.isdigit())
+    return f"+{digits}" if phone.startswith("+") else digits
+
+
+def add_person(
+    conn: Connection, household_id: uuid.UUID, display_name: str, timezone: str, phone: str | None = None
+) -> Person:
     """Add the person being looked after to a household.
 
     Raises:
-        ValueError: If the timezone is unknown.
+        ValueError: If the timezone is unknown or the phone number isn't one.
     """
     check_timezone(timezone)
+    phone = tidy_phone(phone or "")
     row = conn.execute(
         text("""
-            INSERT INTO people (household_id, display_name, timezone)
-            VALUES (:household_id, :display_name, :timezone)
-            RETURNING id, household_id, display_name, timezone
+            INSERT INTO people (household_id, display_name, timezone, phone)
+            VALUES (:household_id, :display_name, :timezone, :phone)
+            RETURNING id, household_id, display_name, timezone, phone
         """),
-        {"household_id": household_id, "display_name": display_name, "timezone": timezone},
+        {"household_id": household_id, "display_name": display_name, "timezone": timezone, "phone": phone},
     ).one()
     return Person(*row)
+
+
+def update_person(
+    conn: Connection, person_id: uuid.UUID, display_name: str, timezone: str, phone: str | None
+) -> Person | None:
+    """Change a person's name, time zone and phone number (the Details page). None if there's no such person.
+
+    Raises:
+        ValueError: If the timezone is unknown or the phone number isn't one.
+    """
+    check_timezone(timezone)
+    phone = tidy_phone(phone or "")
+    row = conn.execute(
+        text("""
+            UPDATE people SET display_name = :display_name, timezone = :timezone, phone = :phone
+            WHERE id = :id
+            RETURNING id, household_id, display_name, timezone, phone
+        """),
+        {"id": person_id, "display_name": display_name, "timezone": timezone, "phone": phone},
+    ).first()
+    return Person(*row) if row else None
 
 
 def find_person(conn: Connection, person_id: uuid.UUID) -> Person | None:
     """The person with this ID, or None."""
     row = conn.execute(
-        text("SELECT id, household_id, display_name, timezone FROM people WHERE id = :id"),
+        text("SELECT id, household_id, display_name, timezone, phone FROM people WHERE id = :id"),
         {"id": person_id},
     ).first()
     return Person(*row) if row else None

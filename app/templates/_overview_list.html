@@ -2,7 +2,13 @@
 {% set labels = {"red": "need attention", "amber": "phone not sending", "green": "all OK", "none": "no phone yet"} %}
 {% set headings = {"red": "Needs attention", "amber": "Phone not sending", "green": "All OK", "none": "No phone yet"} %}
 {% if not statuses %}
+{% if owns_family %}
+{# An owner whose family was created without a person yet (ADR 0044). #}
+<div class="card empty"><p><b>Add the first person you look after.</b> Then connect their phone, and choose who gets alerts.</p>
+  <a class="btn" href="/people/add">Add a person</a></div>
+{% else %}
 <div class="card empty">You don't look after anyone yet. Ask the owner of a household to add you.</div>
+{% endif %}
 {% else %}
 {% set summary = [] %}{% for level in ["red", "amber", "green", "none"] if counts[level] %}{% set _ = summary.append(counts[level] ~ " " ~ labels[level]) %}{% endfor %}
 <p class="chips" data-summary="{{ summary | join(', ') }}">

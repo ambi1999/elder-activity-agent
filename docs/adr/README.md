@@ -55,6 +55,7 @@ This folder records the significant design decisions for the Elder Activity Agen
 | [0041](0041-using-the-phone-not-the-screen-lighting-up.md) | Using the phone counts as activity, not the screen lighting up | Accepted |
 | [0042](0042-four-looks.md) | Four looks, chosen in Settings; "clear" by default | Accepted |
 | [0043](0043-alerts-as-phone-notifications.md) | Alerts as notifications on family members' phones (web push) | Accepted |
+| [0044](0044-person-optional-and-phone-to-call.md) | A family may start without a person; an optional phone number to call | Accepted |
 
 ## Template for new records
 

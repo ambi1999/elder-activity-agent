@@ -39,7 +39,22 @@ from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import access, admin, alerts, auth, db, devices, legal, looks, messages, overview, rate_limit, rules, webpush
+from app import (
+    access,
+    admin,
+    alerts,
+    auth,
+    db,
+    devices,
+    households,
+    legal,
+    looks,
+    messages,
+    overview,
+    rate_limit,
+    rules,
+    webpush,
+)
 from app.alert_routes import get_notifiers
 from app.brand import get_brand, tokens_css
 from app.settings import Settings, get_settings
@@ -52,6 +67,7 @@ TEMPLATES = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "tem
 TEMPLATES.env.globals.update(when=overview.when, ago=overview.ago, clock=messages.clock)
 # Pairs labels with values for the table versions of charts: labels | zip(values).
 TEMPLATES.env.filters["zip"] = zip
+TEMPLATES.env.filters["dial"] = households.dial  # a phone number for a tel: link (ADR 0044)
 COOKIE = "__Host-session"  # __Host-: only this exact site, only over HTTPS, path "/"
 RECENT = timedelta(days=7)  # closed alerts shown under "Recent"
 VERSION = "0.9.0"
@@ -378,6 +394,7 @@ def people_page(request: Request) -> Response:
         "statuses": statuses,
         "counts": overview.counts(statuses),
         "refresh": get_settings().web.overview_refresh_seconds,
+        "owns_family": not statuses and _owns_family(session),
     }
     return render(request, "overview.html", context, session)
 
@@ -389,8 +406,18 @@ def people_list(request: Request) -> Response:
     if session is None:
         return Response(status_code=401)
     statuses = _statuses(session)
-    context = {"statuses": statuses, "counts": overview.counts(statuses)}
+    context = {
+        "statuses": statuses,
+        "counts": overview.counts(statuses),
+        "owns_family": not statuses and _owns_family(session),
+    }
     return render(request, "_overview_list.html", context, session)
+
+
+def _owns_family(session: auth.Session) -> bool:
+    """Whether the user owns a household: with nobody in it yet, they're asked to add someone (ADR 0044)."""
+    with db.get_engine().connect() as conn:
+        return bool(access.households_owned(conn, session.user.id))
 
 
 @router.get("/people/{person_id}", response_class=HTMLResponse, include_in_schema=False)

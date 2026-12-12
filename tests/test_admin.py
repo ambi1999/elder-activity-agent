@@ -310,6 +310,38 @@ def test_creating_a_family_invites_its_owner(migrated_db, setup, notifiers):
     assert "Gran" in message.text
 
 
+def test_a_family_can_be_created_without_a_person_and_its_owner_adds_them(migrated_db, setup, notifiers):
+    # ADR 0044: the person looked after is optional; the owner is asked to add the first one.
+    client, csrf = signed_in(migrated_db, setup["boss"])
+    form = {
+        "csrf": csrf,
+        "household": "Sunrise Home Care",
+        "person": "",
+        "timezone": "",  # not needed without a person
+        "owner_name": "Nurse Lee",
+        "owner_email": "lee@example.com",
+        "paid_until": "",
+        "note": "care team trial",
+    }
+    response = client.post("/admin/families/new", data=form)
+    assert response.status_code == 303
+    with migrated_db.connect() as conn:
+        [row] = admin.list_households(conn, "sunrise")
+        assert row.people == []
+    [(_, message)] = notifiers["email"].sent
+    assert "add the people you look after" in message.text
+    assert "the phone of each person you look after" in message.text
+    assert "Nobody added yet" in client.get(f"/admin/households/{row.id}").text
+
+    with migrated_db.connect() as conn:
+        lee = auth.find_user(conn, "lee@example.com")
+    assert lee is not None
+    owner, _ = signed_in(migrated_db, lee)
+    people = owner.get("/people").text
+    assert "Add the first person you look after" in people and 'href="/people/add"' in people
+    assert "Add the first person" in owner.get("/people/list").text
+
+
 def test_creating_a_family_checks_every_field(migrated_db, setup, notifiers):
     client, csrf = signed_in(migrated_db, setup["boss"])
     good = {
@@ -324,7 +356,7 @@ def test_creating_a_family_checks_every_field(migrated_db, setup, notifiers):
     }
     for field, value in [
         ("household", ""),
-        ("person", ""),
+        ("person", "x" * 61),
         ("owner_name", ""),
         ("owner_email", "not-an-email"),
         ("timezone", "Mars/Base"),
@@ -339,8 +371,8 @@ def test_creating_a_family_checks_every_field(migrated_db, setup, notifiers):
         assert f'id="f-{field}-error"' in response.text and f'href="#f-{field}"' in response.text, field
         assert re.search(rf'id="f-{field}"[^>]*autofocus', response.text), field
     # The message names the field that is missing, and every problem is listed at once.
-    response = client.post("/admin/families/new", data={**good, "person": "", "note": ""})
-    assert "Enter the name of the person looked after" in response.text and "Please fix these 2" in response.text
+    response = client.post("/admin/families/new", data={**good, "household": "", "note": ""})
+    assert "Enter the household name" in response.text and "Please fix these 2" in response.text
     assert response.text.count('aria-invalid="true"') == 2
     with migrated_db.connect() as conn:
         assert admin.list_households(conn, "family 5") == []

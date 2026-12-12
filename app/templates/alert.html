@@ -16,6 +16,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button class="btn" type="submit">I'm checking on {{ a.person.display_name }}</button>
   </form>
+  {% if a.person.phone %}<a class="btn call" href="tel:{{ a.person.phone | dial }}">Call {{ a.person.display_name }}: {{ a.person.phone }}</a>{% endif %}
   <p class="small">Everyone else is told you're checking, and the reminders stop. In an emergency, call 000.</p>
 </section>
 {% else %}
@@ -25,6 +26,7 @@
   {% if a.status == "acknowledged" %}{{ "You're" if a.acknowledged_by == me.display_name else a.acknowledged_by ~ " is" }} checking.
   {% else %}Closed.{% endif %}</p>
 </div>
+{% if a.person.phone %}<a class="btn secondary call" href="tel:{{ a.person.phone | dial }}">Call {{ a.person.display_name }}: {{ a.person.phone }}</a>{% endif %}
 {% endif %}
 <div class="card">
   <p>{{ a.explanation }}</p>

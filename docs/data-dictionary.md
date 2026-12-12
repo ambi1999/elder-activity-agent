@@ -212,6 +212,7 @@ A person being looked after. They never sign in; their phone sends data for them
 | `display_name` | text | yes | A nickname, such as Mum, not a full name (ADR 0022). |
 | `timezone` | text | yes | IANA time zone, such as Australia/Brisbane. Waking hours and daily views use it. |
 | `created_at` | timestamp with time zone | yes | When the person was added. |
+| `phone` | text | no | A phone number to call the person, as an owner typed it (tidied), such as 0412 345 678; optional. Shown to members and in alert emails and Telegram messages, never in phone notifications (ADR 0044). |
 
 ## sessions
 

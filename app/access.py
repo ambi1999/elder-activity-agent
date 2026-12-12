@@ -26,6 +26,7 @@ class VisiblePerson:
     role: str  # "owner" or "viewer"
     has_phone: bool  # at least one active phone
     household_status: str = "active"  # or "stopped" by an admin (ADR 0032)
+    phone: str | None = None  # a number to call them (ADR 0044)
 
     @property
     def is_owner(self) -> bool:
@@ -64,7 +65,7 @@ class AlertView:
 _PERSON_COLUMNS = """
     p.id, p.household_id, h.name, p.display_name, p.timezone, m.role,
     EXISTS (SELECT 1 FROM devices d WHERE d.person_id = p.id AND d.status = 'active'),
-    h.status
+    h.status, p.phone
 """
 
 

@@ -10,6 +10,9 @@
   <div class="field{{ f.bad('p-tz') }}">{{ f.label('p-tz', 'Where they live (timezone)') }}
     <input id="p-tz" name="timezone" list="zones" value="{{ form.timezone }}" required autocomplete="off"{{ f.aria('p-tz') }}>{{ f.message('p-tz') }}
     <datalist id="zones">{% for z in zones %}<option value="{{ z }}">{% endfor %}</datalist></div>
+  <div class="field{{ f.bad('p-phone') }}">{{ f.label('p-phone', 'Phone to call (optional)', required=false) }}
+    <input id="p-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" value="{{ form.phone }}" maxlength="30" placeholder="e.g. 0412 345 678"{{ f.aria('p-phone', 'p-phone-hint') }}>{{ f.message('p-phone') }}
+    <p class="muted small" id="p-phone-hint">So family and carers can call them straight from an alert. You can add it later under Details.</p></div>
   {% if owned %}
   <fieldset class="field{{ f.bad('p-household') }}" id="p-household"><legend>Household</legend>{{ f.message('p-household') }}
     <label class="choice"><input type="radio" name="household" value="new"{% if form.household == "new" %} checked{% endif %}> A new household (you'll be its owner)</label>
