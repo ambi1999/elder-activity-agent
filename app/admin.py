@@ -10,7 +10,9 @@ What an admin can do, each recorded in ``admin_events`` with their note:
 - record the date a household has paid until (a record only: nothing stops by itself);
 - stop a household (members can look but not change anything, no alerts are
   sent, owners are emailed) and resume it;
-- create a family: a household, its person and an invited owner;
+- create a family or care team: a household, its kind and people limit, its person
+  (optional) and an invited owner; and change its kind and limit later (ADR 0045);
+- change the default people limits for new families and care teams (Admin, Settings);
 - record that a household has left the service (it is stopped too, and shown
   as "Delete due" ``privacy.delete_after_left_days`` later), or undo that;
 - delete a household and everything about it, when it asks or when deletion is
@@ -77,6 +79,13 @@ class HouseholdRow:
     last_data_at: datetime | None
     left_on: date | None = None
     demo: bool = False  # sample data for showing the web app; never alerted (ADR 0039)
+    kind: str = "family"  # or "care_team" (ADR 0045)
+    people_limit: int = 5
+
+    @property
+    def kind_word(self) -> str:
+        """The word for it: Family or Care team."""
+        return households.KINDS.get(self.kind, "family").capitalize()
 
     @property
     def stopped(self) -> bool:
@@ -121,7 +130,7 @@ def list_households(conn: Connection, search: str = "") -> list[HouseholdRow]:
             SELECT h.id, h.name, h.status, h.paid_until,
                    coalesce(array_agg(DISTINCT p.display_name) FILTER (WHERE p.id IS NOT NULL), '{}'),
                    coalesce(array_agg(DISTINCT u.email) FILTER (WHERE m.role = 'owner'), '{}'),
-                   max(d.last_seen_at), h.left_on, h.demo
+                   max(d.last_seen_at), h.left_on, h.demo, h.kind, h.people_limit
             FROM households h
             LEFT JOIN people p ON p.household_id = h.id
             LEFT JOIN devices d ON d.person_id = p.id AND d.status = 'active'
@@ -137,7 +146,7 @@ def list_households(conn: Connection, search: str = "") -> list[HouseholdRow]:
         """),
         {"search": _like(search), "everything": not search.strip()},
     ).all()
-    return [HouseholdRow(r[0], r[1], r[2], r[3], sorted(r[4]), sorted(r[5]), r[6], r[7], r[8]) for r in rows]
+    return [HouseholdRow(r[0], r[1], r[2], r[3], sorted(r[4]), sorted(r[5]), *r[6:]) for r in rows]
 
 
 def find_household(conn: Connection, household_id: uuid.UUID) -> HouseholdRow | None:
@@ -268,6 +277,107 @@ def record_created(conn: Connection, household: HouseholdRow, note: str, admin: 
         ValueError: If the note is missing or too long.
     """
     _record(conn, household, admin, "created", "", check_note(note), now)
+
+
+# ---------------------------------------------------------------------------
+# Families and care teams: kind and people limit (ADR 0045)
+# ---------------------------------------------------------------------------
+
+DEFAULT_KEYS = {"family": "family_people_limit", "care_team": "care_team_people_limit"}
+LIMIT_PROBLEM = f"Enter a number of people from 1 to {households.MAX_PEOPLE_LIMIT}."
+
+
+def check_kind(kind: str) -> str:
+    """The kind, if it's known.
+
+    Raises:
+        ValueError: Unless it's "family" or "care_team".
+    """
+    if kind not in households.KINDS:
+        raise ValueError("Choose Family or Care team.")
+    return kind
+
+
+def check_limit(typed: str) -> int:
+    """A people limit from what the admin typed.
+
+    Raises:
+        ValueError: Unless it's a whole number from 1 to MAX_PEOPLE_LIMIT.
+    """
+    try:
+        limit = int(typed.strip())
+    except ValueError as err:
+        raise ValueError(LIMIT_PROBLEM) from err
+    if not 1 <= limit <= households.MAX_PEOPLE_LIMIT:
+        raise ValueError(LIMIT_PROBLEM)
+    return limit
+
+
+@dataclass(frozen=True)
+class DefaultLimit:
+    """A default people limit, as Admin, Settings shows it."""
+
+    kind: str
+    value: int
+    changed_at: datetime | None
+    changed_by: str | None
+    note: str | None
+
+
+def default_limits(conn: Connection) -> dict[str, DefaultLimit]:
+    """The default people limit for a new family and a new care team, by kind."""
+    rows = conn.execute(text("SELECT key, value, changed_at, changed_by, note FROM admin_settings")).all()
+    by_key = {row[0]: row for row in rows}
+    found = {}
+    for kind, key in DEFAULT_KEYS.items():
+        row = by_key.get(key)
+        if row is not None:
+            found[kind] = DefaultLimit(kind, row[1], row[2], row[3], row[4])
+    return found
+
+
+def set_default_limit(conn: Connection, kind: str, value: int, note: str, admin: str, now: datetime) -> None:
+    """Change the default people limit for new families or care teams. Existing ones keep theirs.
+
+    Raises:
+        ValueError: For an unknown kind, a limit out of range, or a missing note.
+    """
+    check_kind(kind)
+    check_limit(str(value))
+    conn.execute(
+        text("""
+            UPDATE admin_settings SET value = :value, changed_at = :now, changed_by = :admin, note = :note
+            WHERE key = :key
+        """),
+        {"value": value, "now": now, "admin": admin, "note": check_note(note), "key": DEFAULT_KEYS[kind]},
+    )
+
+
+def set_kind_and_limit(
+    conn: Connection, household: HouseholdRow, kind: str, limit: int, note: str, admin: str, now: datetime
+) -> bool:
+    """Change whether a household is a family or a care team, and how many people it can look after.
+
+    A limit below how many it looks after now is allowed: nobody is removed, but no one can be added.
+
+    Returns:
+        False if nothing changed (nothing recorded).
+
+    Raises:
+        ValueError: For an unknown kind, a limit out of range, or a missing note.
+    """
+    check_kind(kind)
+    check_limit(str(limit))
+    note = check_note(note)
+    if (kind, limit) == (household.kind, household.people_limit):
+        return False
+    conn.execute(
+        text("UPDATE households SET kind = :kind, people_limit = :limit WHERE id = :id"),
+        {"kind": kind, "limit": limit, "id": household.id},
+    )
+    detail = f"{households.KINDS[kind]}, up to {limit} people"
+    _record(conn, household, admin, "limit", detail, note, now)
+    return True
 
 
 @dataclass(frozen=True)

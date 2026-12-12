@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.18 |
+| **Document version** | 1.19 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
 | **Date** | 2026-12-13 |
 | **Owner** | Ambi |
@@ -333,6 +333,23 @@ Each person shall have a Details page where an owner can change their name and t
 - Given an owner, when they save "0412 345 678" under Details, then it's stored and shown; an empty box removes it.
 - Given "call me", then the phone field is marked: "Enter a phone number, like 0412 345 678 or +44 20 7946 0958."
 - Given a viewer, then Details shows the values and a call link, with no form, and a change is refused.
+
+#### EA-FR-HH-013 A family or a care team
+
+Priority: Should | Release: W1 | Stories: - | Verification: T | Status: Implemented
+
+Each household shall be a family or a care team (a home care provider's nurses looking after their clients). Both shall work the same; screens shall call it a family or a care team accordingly, and the front page shall have a section for home care providers that asks them to get in touch, with no price (ADR 0045).
+
+#### EA-FR-HH-014 How many people a family can look after
+
+Priority: Must | Release: W1 | Stories: - | Verification: T | Status: Implemented
+
+Each family or care team shall have a limit on how many people it looks after. Adding a person beyond it shall be refused on the form with the limit and who to contact, and owners shall see how many they have of the limit. Members are not limited (ADR 0045).
+
+*Acceptance criteria*
+
+- Given a family with a limit of 2 and 1 person, then Add a person shows "1 of 2 people" and adds the second.
+- Given it then has 2, then Add a person says it's at its limit and a third is refused: "This family can look after up to 2 people. To add more, contact …".
 
 ### 3.4 Alert rules (RUL)
 
@@ -733,7 +750,7 @@ The web app shall let owners remove members, including themselves, subject to EA
 
 Priority: Must | Release: W1 | Stories: C3-2 | Verification: T | Status: Implemented
 
-The web app shall let a user add a person in a new household, of which they become the owner, or in a household they own.
+The web app shall let a user add a person to a family or care team they own, up to its people limit (EA-FR-HH-014). Only an admin creates families and care teams (ADR 0045); a user who owns none is told to ask an owner or the support address.
 
 #### EA-FR-MAN-007 Profile
 
@@ -1136,6 +1153,18 @@ Priority: Should | Release: B | Stories: - | Verification: T | Status: Implement
 
 The admin shall be able to create, or refresh, a demo household of which they are the owner, with two people and phones and 7 days of sample readings up to now, so the web app can be shown without a real phone. The alert check shall skip demo households (`households.demo`), and the admin list shall label them "Demo" (ADR 0039).
 
+#### EA-FR-ADM-012 Kind and people limit per family
+
+Priority: Must | Release: W1 | Stories: - | Verification: T | Status: Implemented
+
+When creating a family, the admin shall choose Family or Care team and may set its people limit (1 to 200); left empty, it shall get the default for its kind. The admin shall be able to change both later on the family's page, with a note kept in its history; a lower limit removes nobody (ADR 0045).
+
+#### EA-FR-ADM-013 Default people limits
+
+Priority: Should | Release: W1 | Stories: - | Verification: T | Status: Implemented
+
+Admin, Settings shall let the admin change the default people limit for new families (5 at first) and new care teams (20 at first), with a note; existing families keep their own (ADR 0045).
+
 ### 3.19 Terms, privacy and notices (LEG)
 
 Before the paid pilot, every user agrees to plain-English terms and a privacy policy, and every page and email says the service isn't an emergency service (ADR 0033). The words are a draft that a lawyer reviews before real customers.
@@ -1456,6 +1485,7 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.13 | 2026-12-06 | EA-FR-RUL-002: using the phone (unlocked, or picked up with the screen on) counts as activity; the screen lighting up by itself doesn't (ADR 0041, protocol 1.2.0) |
 | 1.14 | 2026-12-07 | EA-NFR-USE-001: four looks chosen in Settings, "clear" by default: Inter, larger text, stronger contrast, a solid current tab (ADR 0042) |
 | 1.15 | 2026-12-08 | EA-NFR-USE-001: every form stars the fields that must be filled in, and marks the field with a problem, with a message naming it |
+| 1.19 | 2026-12-13 | New EA-FR-HH-013 (a family or a care team), EA-FR-HH-014 (people limit), EA-FR-ADM-012 and EA-FR-ADM-013 (the admin sets them, and the defaults); EA-FR-MAN-006: people are added only to a family you own (ADR 0045) |
 | 1.18 | 2026-12-13 | New EA-FR-HH-011 (a family without a person yet), EA-FR-HH-012 (Details and a number to call) and EA-FR-ALR-012 (call from the alert) (ADR 0044) |
 | 1.17 | 2026-12-09 | EA-FR-ALR-010: urgent described as Android shows it (a sound and a strong vibration; it stays in the notification list, not on screen) |
 | 1.16 | 2026-12-08 | New EA-FR-ALR-010 alerts as phone notifications (web push; urgent, normal or quiet per phone) and EA-FR-ALR-011 the open alert fills the screen (ADR 0043) |

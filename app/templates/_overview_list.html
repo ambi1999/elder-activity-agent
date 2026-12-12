@@ -7,7 +7,7 @@
 <div class="card empty"><p><b>Add the first person you look after.</b> Then connect their phone, and choose who gets alerts.</p>
   <a class="btn" href="/people/add">Add a person</a></div>
 {% else %}
-<div class="card empty">You don't look after anyone yet. Ask the owner of a household to add you.</div>
+<div class="card empty">You don't look after anyone yet. Ask an owner of the family to add you.</div>
 {% endif %}
 {% else %}
 {% set summary = [] %}{% for level in ["red", "amber", "green", "none"] if counts[level] %}{% set _ = summary.append(counts[level] ~ " " ~ labels[level]) %}{% endfor %}

@@ -318,24 +318,17 @@ def test_the_last_owner_cant_be_removed(migrated_db, family):
 # ---------- adding a person, and the profile ----------
 
 
-def test_adding_a_person_makes_a_household_you_own(migrated_db, family):
+def test_only_an_owner_of_a_family_can_add_a_person(migrated_db, family):
+    # ADR 0045: only an admin creates families, so someone who owns none can't start one here.
     nurse = make_user(migrated_db, "nurse@example.com", "Nurse", [])
     client, csrf = signed_in(migrated_db, nurse)
-    response = client.post(
-        "/people/add", data={"csrf": csrf, "name": "Grace", "timezone": "Australia/Sydney", "household": "new"}
-    )
-    assert response.status_code == 303
-    page = client.get(response.headers["location"])
-    assert page.status_code == 200 and "Grace" in page.text
+    page = client.get("/people/add").text
+    assert "Only an owner of a family can add someone" in page and 'action="/people/add"' not in page
+    data = {"csrf": csrf, "name": "Grace", "timezone": "Australia/Sydney", "household": "new"}
+    assert client.post("/people/add", data=data).status_code == 400
     with migrated_db.connect() as conn:
-        role = conn.execute(
-            text("""
-            SELECT m.role FROM members m JOIN people p ON p.household_id = m.household_id
-            WHERE p.display_name = 'Grace' AND m.user_id = :u
-        """),
-            {"u": nurse.id},
-        ).scalar()
-    assert role == "owner"
+        assert conn.execute(text("SELECT count(*) FROM people WHERE display_name = 'Grace'")).scalar() == 0
+        assert conn.execute(text("SELECT count(*) FROM households WHERE name LIKE '%Grace%'")).scalar() == 0
 
 
 def test_a_person_can_only_be_added_to_a_household_you_own(migrated_db, family):
@@ -343,7 +336,7 @@ def test_a_person_can_only_be_added_to_a_household_you_own(migrated_db, family):
     data = {"csrf": csrf, "name": "Uncle", "timezone": "Australia/Brisbane", "household": str(family["household"])}
     response = client.post("/people/add", data=data)
     assert response.status_code == 400
-    assert "Choose one of your households" in response.text
+    assert "Choose one of your families" in response.text
     bad_zone = {**data, "household": "new", "timezone": "Mars/Olympus"}
     assert client.post("/people/add", data=bad_zone).status_code == 400
 

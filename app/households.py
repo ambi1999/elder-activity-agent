@@ -27,9 +27,23 @@ PROVISIONING_VERSION = 1
 MAX_DEVICE_NAME = 100  # the provisioning schema's limit
 
 
+# What screens call each kind of household (ADR 0045): the same pages and rules, other words.
+KINDS = {"family": "family", "care_team": "care team"}
+MAX_PEOPLE_LIMIT = 200
+
+
+class PeopleLimitReached(ValueError):
+    """The household already looks after as many people as its limit allows (ADR 0045)."""
+
+    def __init__(self, kind: str, limit: int) -> None:
+        super().__init__(f"This {KINDS.get(kind, 'family')} can look after up to {limit} people.")
+        self.kind = kind
+        self.limit = limit
+
+
 @dataclass(frozen=True)
 class Household:
-    """A family using the service."""
+    """A family (or a care team) using the service: in code and the database, a household."""
 
     id: uuid.UUID
     name: str
@@ -76,11 +90,19 @@ def check_timezone(timezone: str) -> None:
         raise ValueError(f"Unknown timezone {timezone!r}. Use an IANA name such as Australia/Brisbane.") from err
 
 
-def create_household(conn: Connection, name: str) -> Household:
-    """Create a household. The caller commits."""
+def create_household(conn: Connection, name: str, kind: str = "family", people_limit: int = 5) -> Household:
+    """Create a household: a family or a care team, and how many people it can look after. The caller commits.
+
+    Raises:
+        ValueError: For an unknown kind or a limit outside 1 to MAX_PEOPLE_LIMIT.
+    """
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {', '.join(KINDS)}")
+    if not 1 <= people_limit <= MAX_PEOPLE_LIMIT:
+        raise ValueError(f"people_limit must be from 1 to {MAX_PEOPLE_LIMIT}")
     row = conn.execute(
-        text("INSERT INTO households (name) VALUES (:name) RETURNING id, name"),
-        {"name": name},
+        text("INSERT INTO households (name, kind, people_limit) VALUES (:name, :kind, :limit) RETURNING id, name"),
+        {"name": name, "kind": kind, "limit": people_limit},
     ).one()
     return Household(*row)
 
@@ -120,9 +142,19 @@ def add_person(
 
     Raises:
         ValueError: If the timezone is unknown or the phone number isn't one.
+        PeopleLimitReached: If the household already looks after as many people as it may (ADR 0045).
     """
     check_timezone(timezone)
     phone = tidy_phone(phone or "")
+    kind, limit, count = conn.execute(
+        text("""
+            SELECT kind, people_limit, (SELECT count(*) FROM people WHERE household_id = h.id)
+            FROM households h WHERE id = :id FOR UPDATE
+        """),
+        {"id": household_id},
+    ).one()
+    if count >= limit:
+        raise PeopleLimitReached(kind, limit)
     row = conn.execute(
         text("""
             INSERT INTO people (household_id, display_name, timezone, phone)

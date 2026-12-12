@@ -1,6 +1,16 @@
 {% extends "base.html" %}
 {% import "_form.html" as f with context %}
 {% block content %}
+{# ADR 0045: people are added only to a family or care team you own, up to its limit; only an admin creates
+   families and care teams. #}
+{% if not owned %}
+{{ f.summary() }}
+<div class="card empty"><p>Only an owner of a family can add someone to look after.</p>
+  <p>Ask an owner of the family to add them{% if support_email %}, or to start a family or care team, email <b>{{ support_email }}</b>{% endif %}.</p></div>
+{% elif not room and not problems %}
+<div class="card empty"><p>{% if owned | length == 1 %}{{ owned[0].name }} looks after {{ owned[0].people }} of {{ owned[0].people_limit }} people, its limit.{% else %}All your families are at their limit of people.{% endif %}</p>
+  <p>To add more, {% if support_email %}email <b>{{ support_email }}</b>{% else %}contact the person who set up your account{% endif %}.</p></div>
+{% else %}
 <form method="post" action="/people/add" novalidate>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {{ f.summary() }}
@@ -13,12 +23,15 @@
   <div class="field{{ f.bad('p-phone') }}">{{ f.label('p-phone', 'Phone to call (optional)', required=false) }}
     <input id="p-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" value="{{ form.phone }}" maxlength="30" placeholder="e.g. 0412 345 678"{{ f.aria('p-phone', 'p-phone-hint') }}>{{ f.message('p-phone') }}
     <p class="muted small" id="p-phone-hint">So family and carers can call them straight from an alert. You can add it later under Details.</p></div>
-  {% if owned %}
-  <fieldset class="field{{ f.bad('p-household') }}" id="p-household"><legend>Household</legend>{{ f.message('p-household') }}
-    <label class="choice"><input type="radio" name="household" value="new"{% if form.household == "new" %} checked{% endif %}> A new household (you'll be its owner)</label>
-    {% for h in owned %}<label class="choice"><input type="radio" name="household" value="{{ h.id }}"{% if form.household == h.id | string %} checked{% endif %}> {{ h.name }}</label>{% endfor %}
+  {% if owned | length > 1 %}
+  <fieldset class="field{{ f.bad('p-household') }}" id="p-household"><legend>Family</legend>{{ f.message('p-household') }}
+    {% for h in owned %}<label class="choice"><input type="radio" name="household" value="{{ h.id }}"{% if form.household == h.id | string or (not form.household and h == room[0]) %} checked{% endif %}{% if not h.has_room %} disabled{% endif %}> {{ h.name }} <span class="muted small">({{ h.people }} of {{ h.people_limit }} people{% if not h.has_room %}, full{% endif %})</span></label>{% endfor %}
   </fieldset>
-  {% else %}<input type="hidden" name="household" value="new">{% endif %}
+  {% else %}
+  <div class="field{{ f.bad('p-household') }}" id="p-household"><p class="muted small">Adding to {{ owned[0].name }}: {{ owned[0].people }} of {{ owned[0].people_limit }} people.</p>{{ f.message('p-household') }}</div>
+  <input type="hidden" name="household" value="{{ owned[0].id }}">
+  {% endif %}
   <button class="btn" type="submit">Add</button>
 </form>
+{% endif %}
 {% endblock %}

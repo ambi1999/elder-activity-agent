@@ -27,6 +27,12 @@ class VisiblePerson:
     has_phone: bool  # at least one active phone
     household_status: str = "active"  # or "stopped" by an admin (ADR 0032)
     phone: str | None = None  # a number to call them (ADR 0044)
+    household_kind: str = "family"  # or "care_team" (ADR 0045)
+
+    @property
+    def group_word(self) -> str:
+        """What screens call their household: "family" or "care team" (ADR 0045)."""
+        return "care team" if self.household_kind == "care_team" else "family"
 
     @property
     def is_owner(self) -> bool:
@@ -65,7 +71,7 @@ class AlertView:
 _PERSON_COLUMNS = """
     p.id, p.household_id, h.name, p.display_name, p.timezone, m.role,
     EXISTS (SELECT 1 FROM devices d WHERE d.person_id = p.id AND d.status = 'active'),
-    h.status, p.phone
+    h.status, p.phone, h.kind
 """
 
 
@@ -194,17 +200,31 @@ def phone_for(conn: Connection, person_id: uuid.UUID, device_id: uuid.UUID) -> P
 
 @dataclass(frozen=True)
 class OwnedHousehold:
-    """A household the user owns, for adding a person to it."""
+    """A family or care team the user owns, for adding a person to it (ADR 0045)."""
 
     id: uuid.UUID
     name: str
+    kind: str = "family"
+    people: int = 0  # how many it looks after now
+    people_limit: int = 5
+
+    @property
+    def has_room(self) -> bool:
+        """Whether another person can be added."""
+        return self.people < self.people_limit
+
+    @property
+    def kind_word(self) -> str:
+        """The word for it: family or care team."""
+        return "care team" if self.kind == "care_team" else "family"
 
 
 def households_owned(conn: Connection, user_id: uuid.UUID) -> list[OwnedHousehold]:
     """The households where the user is an owner, by name (stopped ones can't take new people)."""
     rows = conn.execute(
         text("""
-            SELECT h.id, h.name FROM members m JOIN households h ON h.id = m.household_id
+            SELECT h.id, h.name, h.kind, (SELECT count(*) FROM people p WHERE p.household_id = h.id), h.people_limit
+            FROM members m JOIN households h ON h.id = m.household_id
             WHERE m.user_id = :user AND m.role = 'owner' AND h.status = 'active' ORDER BY lower(h.name)
         """),
         {"user": user_id},

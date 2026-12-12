@@ -8,7 +8,8 @@
   <label for="q">Search by household, person, name or email</label>
   <input id="q" name="q" value="{{ q }}" maxlength="100" placeholder="e.g. daughter@example.com">
 </form>
-<a class="btn" href="/admin/families/new">Create a family</a>
+<a class="btn" href="/admin/families/new">Create a family or care team</a>
+<a class="btn secondary" href="/admin/settings">Settings: default people limits</a>
 <form method="post" action="/admin/demo">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <button class="btn secondary" type="submit">Create or refresh the demo family</button>
@@ -26,7 +27,7 @@
   <li><a class="item" href="/admin/households/{{ h.id }}">
     {{ icon.badge(level, words) }}
     <span class="grow"><b>{{ h.name }}</b>
-      <small>{{ words }} · {{ h.people | join(", ") or "no person yet" }} · {{ h.owners | join(", ") or "no owner" }}</small>
+      <small>{{ words }} · {{ h.kind_word }}, {{ h.people | length }} of {{ h.people_limit }} people · {{ h.people | join(", ") or "no person yet" }} · {{ h.owners | join(", ") or "no owner" }}</small>
       <small>{% if h.left %}Left {{ h.left_on.strftime("%-d %b %Y") }} · delete due {{ h.delete_on(settings).strftime("%-d %b %Y") }}{% elif h.paid_until %}Paid until {{ h.paid_until.strftime("%-d %b %Y") }}{% else %}No paid-until date{% endif %}</small></span>
     {{ icon.chev() }}
   </a></li>

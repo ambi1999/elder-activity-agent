@@ -1,14 +1,21 @@
 {% extends "base.html" %}
 {% import "_form.html" as f with context %}
 {% block content %}
-{# ADR 0032: create a household and its owner, who is emailed a sign-in link; the person looked after is
+{# ADR 0032, 0045: create a family or care team (a household) and its owner, who is emailed a sign-in link; the person looked after is
    optional (ADR 0044): without one, the owner adds the people they look after after signing in. #}
 <form method="post" action="/admin/families/new" novalidate>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {{ f.summary() }}
   {{ f.required_note() }}
-  <div class="field{{ f.bad('f-household') }}">{{ f.label('f-household', 'Household name') }}
-    <input id="f-household" name="household" value="{{ form.household }}" maxlength="60" required placeholder="e.g. Family 4"{{ f.aria('f-household') }}>{{ f.message('f-household') }}</div>
+  <fieldset class="field{{ f.bad('f-kind') }}" id="f-kind"><legend>Kind<span class="req" aria-hidden="true"> *</span></legend>{{ f.message('f-kind') }}
+    <label class="choice"><input type="radio" name="kind" value="family"{% if form.kind != "care_team" %} checked{% endif %}><span><b>Family</b><br><span class="muted small">Family members looking after Mum or Dad. Up to {{ defaults.family }} people unless you set another limit.</span></span></label>
+    <label class="choice"><input type="radio" name="kind" value="care_team"{% if form.kind == "care_team" %} checked{% endif %}><span><b>Care team</b><br><span class="muted small">A home care provider's nurses looking after their clients. Up to {{ defaults.care_team }} people unless you set another limit.</span></span></label>
+  </fieldset>
+  <div class="field{{ f.bad('f-household') }}">{{ f.label('f-household', 'Name') }}
+    <input id="f-household" name="household" value="{{ form.household }}" maxlength="60" required placeholder="e.g. Smith family, or Sunrise Home Care"{{ f.aria('f-household') }}>{{ f.message('f-household') }}</div>
+  <div class="field{{ f.bad('f-people_limit') }}">{{ f.label('f-people_limit', 'People it can look after (optional)', required=false) }}
+    <input id="f-people_limit" name="people_limit" type="number" inputmode="numeric" min="1" max="200" value="{{ form.people_limit }}"{{ f.aria('f-people_limit', 'f-people_limit-hint') }}>{{ f.message('f-people_limit') }}
+    <p class="muted small" id="f-people_limit-hint">Leave empty for the default: {{ defaults.family }} for a family, {{ defaults.care_team }} for a care team (<a href="/admin/settings">change the defaults</a>). Any number from 1 to 200.</p></div>
   <div class="field{{ f.bad('f-person') }}">{{ f.label('f-person', 'Person looked after (optional)', required=false) }}
     <input id="f-person" name="person" value="{{ form.person }}" maxlength="60" placeholder="e.g. Mum"{{ f.aria('f-person', 'f-person-hint') }}>{{ f.message('f-person') }}
     <p class="muted small" id="f-person-hint">A first name or nickname is enough. Leave it empty and the owner adds the people they look after after signing in.</p></div>

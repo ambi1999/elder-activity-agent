@@ -11,6 +11,7 @@ Times are UTC unless a description says otherwise; the web app shows them in eac
 | Table | What one row is |
 |---|---|
 | [admin_events](#admin-events) | Everything an admin did to a household (ADR 0032). Rows are only added, never changed. |
+| [admin_settings](#admin-settings) | Settings an admin changes on Admin, Settings: the default people limits (ADR 0045). |
 | [alert_contacts](#alert-contacts) | Who is told about a household's alerts, and how (ADR 0026). A contact gets messages once confirmed. |
 | [alert_deliveries](#alert-deliveries) | Every message for an alert: sent, deferred (quiet time) or failed. Used to resend and retry. |
 | [alert_settings](#alert-settings) | When to raise alerts for one person. A person without a row uses the defaults in config/settings.toml. |
@@ -37,10 +38,22 @@ Everything an admin did to a household (ADR 0032). Rows are only added, never ch
 | `household_id` | uuid | no | The household the action was about. Empty if it has since been deleted. |
 | `household_name` | text | yes | The household's name at the time, kept if the household is deleted. |
 | `admin_email` | text | yes | Email address of the admin who did it. |
-| `action` | text | yes | created, paid_until, stopped, resumed, left, rejoined, deleted or review_signin. |
+| `action` | text | yes | created, paid_until, stopped, resumed, left, rejoined, deleted, review_signin or limit. |
 | `detail` | text | yes | What changed, such as the new paid-until date. |
 | `note` | text | yes | The admin's reason, such as paid $5 by bank transfer on 1 Dec. |
 | `created_at` | timestamp with time zone | yes | When it happened. |
+
+## admin_settings
+
+Settings an admin changes on Admin, Settings: the default people limits (ADR 0045).
+
+| Column | Type | Required | Description |
+|---|---|---|---|
+| `key` | text | yes | family_people_limit or care_team_people_limit. |
+| `value` | integer | yes | The setting's value: a number of people, 1 to 200. |
+| `changed_at` | timestamp with time zone | no | When an admin last changed it. |
+| `changed_by` | text | no | Email address of the admin who last changed it. |
+| `note` | text | no | The admin's note for that change. |
 
 ## alert_contacts
 
@@ -155,6 +168,8 @@ A family or care group. Everything else (people, phones, contacts, members) belo
 | `paid_until` | date | no | Last day the household has paid for, entered by an admin after a payment. A record only: nothing stops automatically. Empty if never entered. |
 | `left_on` | date | no | Day an admin recorded that the household left the service (it is also stopped). Its information is deleted privacy.delete_after_left_days later. Empty while it is a customer. |
 | `demo` | boolean | yes | True for a demo household the admin made with sample data, to show the web app (ADR 0039). The alert check skips it. |
+| `kind` | text | yes | family, or care_team for a home care provider's nurses: the same pages, other words. |
+| `people_limit` | integer | yes | How many people it can look after (1 to 200). Set by an admin. |
 
 ## ingested_batches
 
