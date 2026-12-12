@@ -146,7 +146,7 @@ def list_households(conn: Connection, search: str = "") -> list[HouseholdRow]:
         """),
         {"search": _like(search), "everything": not search.strip()},
     ).all()
-    return [HouseholdRow(r[0], r[1], r[2], r[3], sorted(r[4]), sorted(r[5]), r[6], r[7], r[8]) for r in rows]
+    return [HouseholdRow(r[0], r[1], r[2], r[3], sorted(r[4]), sorted(r[5]), *r[6:]) for r in rows]
 
 
 def find_household(conn: Connection, household_id: uuid.UUID) -> HouseholdRow | None:
