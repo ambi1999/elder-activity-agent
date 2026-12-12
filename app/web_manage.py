@@ -18,7 +18,7 @@ Pages (``{id}`` is the person):
     GET  /people/{id}/contacts              who gets alerts;  POST .../contacts/add, .../contacts/{c}/remove
     GET  /people/{id}/members               who can see the household;  POST .../members/invite,
                                             .../members/{user}/remove (story C3-4)
-    GET  /people/add                        add a person (in a new household, or one you own);  POST
+    GET  /people/add                        add a person to a family or care team you own, up to its limit;  POST
     GET  /profile                           your name as others see it;  POST saves
 """
 
@@ -678,7 +678,7 @@ def member_remove(request: Request, person_id: str, user_id: str, csrf: str = Fo
         if member.role == "owner" and auth.owner_count(conn, person.household_id) == 1:
             body = {
                 "title": "Can't remove",
-                "text": "A household needs at least one owner. Make someone else an owner first.",
+                "text": "A family needs at least one owner. Make someone else an owner first.",
             }
             return render(request, "message.html", body, session, status=400)
         auth.remove_member(conn, member.user.id, person.household_id)
@@ -692,12 +692,13 @@ def member_remove(request: Request, person_id: str, user_id: str, csrf: str = Fo
 # ---------------------------------------------------------------------------
 
 
-@router.get("/people/add", response_class=HTMLResponse, include_in_schema=False)
-def person_add_page(request: Request) -> Response:
-    """Add someone to look after: in a new household (you become its owner) or one you own."""
-    session = session_for(request)
-    if session is None:
-        return go("/signin")
+def _person_add_page(
+    request: Request,
+    session: auth.Session,
+    form: dict[str, str],
+    problems: dict[str, str] | None = None,
+) -> Response:
+    """The Add a person form: only into a family or care team you own, up to its limit (ADR 0045)."""
     with db.get_engine().connect() as conn:
         owned = access.households_owned(conn, session.user.id)
     context = {
@@ -705,10 +706,36 @@ def person_add_page(request: Request) -> Response:
         "tab": "settings",
         "up": "/settings",
         "owned": owned,
+        "room": [h for h in owned if h.has_room],
         "zones": TIMEZONES,
-        "form": {"name": "", "timezone": TIMEZONES[0], "phone": "", "household": "new"},
+        "form": form,
+        "problems": problems or {},
+        "support_email": get_settings().admin.support_email,
     }
-    return render(request, "person_add.html", context, session)
+    return render(request, "person_add.html", context, session, status=400 if problems else 200)
+
+
+@router.get("/people/add", response_class=HTMLResponse, include_in_schema=False)
+def person_add_page(request: Request) -> Response:
+    """Add someone to look after, in a family or care team you own (only an admin creates those, ADR 0045)."""
+    session = session_for(request)
+    if session is None:
+        return go("/signin")
+    return _person_add_page(request, session, {"name": "", "timezone": TIMEZONES[0], "phone": "", "household": ""})
+
+
+def _chosen_household(owned: list[access.OwnedHousehold], household: str) -> uuid.UUID:
+    """The family or care team the person goes into: the one chosen, or the only one you own.
+
+    Raises:
+        forms.FieldError: If it isn't one of yours.
+    """
+    if not household and len(owned) == 1:
+        return owned[0].id
+    chosen = parse_id(household)
+    if chosen is None or chosen not in {h.id for h in owned}:
+        raise forms.FieldError("p-household", "Choose one of your families.")
+    return chosen
 
 
 @router.post("/people/add", response_class=HTMLResponse, include_in_schema=False)
@@ -718,9 +745,9 @@ def person_add(
     name: str = Form(""),
     timezone: str = Form(""),
     phone: str = Form(""),
-    household: str = Form("new"),
+    household: str = Form(""),
 ) -> Response:
-    """Create the person, and a household for them unless one of yours was chosen."""
+    """Add the person to a family or care team you own, if it has room for them."""
     session = session_for(request)
     if session is None:
         return go("/signin")
@@ -741,32 +768,16 @@ def person_add(
     if not problems:
         try:
             with db.get_engine().begin() as conn:
-                owned = {h.id for h in access.households_owned(conn, session.user.id)}
-                if household == "new":
-                    new_household = households.create_household(conn, f"Household of {display_name}")
-                    auth.add_member(conn, session.user.id, new_household.id, "owner")
-                    household_id = new_household.id
-                else:
-                    chosen = parse_id(household)
-                    if chosen is None or chosen not in owned:
-                        raise forms.FieldError("p-household", "Choose one of your households.")
-                    household_id = chosen
+                household_id = _chosen_household(access.households_owned(conn, session.user.id), household)
                 person = households.add_person(conn, household_id, display_name, timezone.strip(), phone)
+        except households.PeopleLimitReached as err:
+            support = get_settings().admin.support_email
+            problems = {"p-household": f"{err} To add more, {messages.contact(support)}."}
         except ValueError as err:
             problems = forms.problem(err)
     if person is None:
-        with db.get_engine().connect() as conn:
-            owned_list = access.households_owned(conn, session.user.id)
-        context = {
-            "title": "Add a person",
-            "tab": "settings",
-            "up": "/settings",
-            "owned": owned_list,
-            "zones": TIMEZONES,
-            "form": {"name": name, "timezone": timezone, "phone": phone, "household": household},
-            "problems": problems,
-        }
-        return render(request, "person_add.html", context, session, status=400)
+        form = {"name": name, "timezone": timezone, "phone": phone, "household": household}
+        return _person_add_page(request, session, form, problems)
     return go(f"/people/{person.id}")
 
 

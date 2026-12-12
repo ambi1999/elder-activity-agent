@@ -200,7 +200,7 @@ def invitation(product: str, by: str, people: str, link: str, hours: int, code: 
     )
 
 
-def _contact(support_email: str) -> str:
+def contact(support_email: str) -> str:
     """Who to contact about the service, e.g. "contact help@example.com"."""
     return f"contact {support_email}" if support_email else "contact the person who set up your account"
 
@@ -212,7 +212,7 @@ def household_stopped(product: str, people: str, support_email: str) -> Message:
         text=(
             f"The {product} service for {people} has been paused. While it's paused, no alerts are sent: "
             f"please make other arrangements to check on {people}. You can still sign in and look, but "
-            f"nothing can be changed. Your information is kept.\n\nTo restart it, {_contact(support_email)}."
+            f"nothing can be changed. Your information is kept.\n\nTo restart it, {contact(support_email)}."
         ),
     )
 
@@ -224,8 +224,8 @@ def household_left(product: str, people: str, delete_on: str, support_email: str
         text=(
             f"The {product} service for {people} has ended. No alerts are sent any more: please make other "
             f"arrangements to check on {people}. You can still sign in and look until {delete_on}, when we "
-            f"delete the household and its information.\n\nTo keep it or to come back before then, "
-            f"{_contact(support_email)}."
+            f"delete its information.\n\nTo keep it or to come back before then, "
+            f"{contact(support_email)}."
         ),
     )
 
@@ -235,9 +235,9 @@ def household_deleted(product: str, people: str) -> Message:
     return Message(
         subject=f"{product}: {people}'s information has been deleted",
         text=(
-            f"As promised in our privacy policy, the {product} household for {people} and its information "
+            f"As promised in our privacy policy, the {product} service for {people} and its information "
             "have been deleted: the people, phones, readings, alerts and contacts. Phones connected to it no "
-            "longer send anything, and accounts that belonged only to this household have been removed. "
+            "longer send anything, and accounts that belonged to nobody else we look after have been removed. "
             "We keep a short record that it was deleted, and payment records as the law requires."
         ),
     )

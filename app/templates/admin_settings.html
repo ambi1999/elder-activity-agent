@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "_form.html" as f with context %}
+{% block content %}
+{# ADR 0045: the default people limits for new families and care teams. Changing one affects only those created
+   afterwards; each existing one keeps its own limit, changed on its page. #}
+{% if notice %}<p class="banner green" role="status">{{ notice }}</p>{% endif %}
+{{ f.summary() }}
+<p class="muted">How many people a new family or care team can look after, unless you set another number when you
+  create it. Existing ones keep their own limit: change it on their page.</p>
+{% for kind, title in [("family", "Families"), ("care_team", "Care teams")] %}
+{% set d = defaults[kind] %}
+<h2>{{ title }}</h2>
+<form method="post" action="/admin/settings">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <div class="field{{ f.bad('value-' ~ kind) }}">{{ f.label('value-' ~ kind, 'Default people limit') }}
+    <input id="value-{{ kind }}" name="value" type="number" inputmode="numeric" min="1" max="200" value="{{ d.value }}" required{{ f.aria('value-' ~ kind, 'value-' ~ kind ~ '-hint') }}>{{ f.message('value-' ~ kind) }}
+    <p class="muted small" id="value-{{ kind }}-hint">1 to 200.{% if d.changed_at %} Last changed {{ d.changed_at.strftime("%-d %b %Y") }} by {{ d.changed_by }}: {{ d.note }}{% endif %}</p></div>
+  <div class="field{{ f.bad('note-' ~ kind) }}">{{ f.label('note-' ~ kind, 'Note') }}
+    <input id="note-{{ kind }}" name="note" maxlength="500" required placeholder="e.g. most families look after one or two parents"{{ f.aria('note-' ~ kind) }}>{{ f.message('note-' ~ kind) }}</div>
+  <button class="btn" type="submit">Save</button>
+</form>
+{% endfor %}
+{% endblock %}

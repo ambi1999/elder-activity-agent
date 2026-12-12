@@ -30,6 +30,23 @@
 </div>
 <p><b>{{ brand.product.name }} is a wellness aid, not a medical device or an emergency service. In an emergency, call 000.</b></p>
 
+<h2 id="care">For home care providers</h2>
+{# ADR 0045: nurses and support workers who visit clients living alone. No price: each provider is agreed with
+   by email. #}
+<div class="card">
+  <p>Your clients live alone between visits. {{ brand.product.name }} shows your team, on one screen, who
+    needs attention first, from the phone each client already carries.</p>
+  <ul>
+    <li><b>Everyone at a glance:</b> clients who need attention come first, then phones that have stopped sending, then all well.</li>
+    <li><b>Alerts to your team</b> by email, Telegram or a notification on each nurse's phone, and whoever is
+      checking says so, so not everyone calls at once.</li>
+    <li><b>A Call button on every alert,</b> with the client's number.</li>
+    <li>Each client agrees on their own phone before anything is shared. Never where they are.</li>
+  </ul>
+  <p>{% if support_email %}To set up a care team for your clients, email <b>{{ support_email }}</b>.{% else %}To set
+    up a care team for your clients, contact {{ brand.company.name }}.{% endif %}</p>
+</div>
+
 <h2>Join the pilot</h2>
 <div class="card">
   <p>We're starting with a small number of families.{% if support_email %} To take part, email

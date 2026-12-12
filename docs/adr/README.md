@@ -56,6 +56,7 @@ This folder records the significant design decisions for the Elder Activity Agen
 | [0042](0042-four-looks.md) | Four looks, chosen in Settings; "clear" by default | Accepted |
 | [0043](0043-alerts-as-phone-notifications.md) | Alerts as notifications on family members' phones (web push) | Accepted |
 | [0044](0044-person-optional-and-phone-to-call.md) | A family may start without a person; an optional phone number to call | Accepted |
+| [0045](0045-families-care-teams-and-people-limits.md) | Families and care teams, a people limit, and only the admin creates them | Accepted |
 
 ## Template for new records
 

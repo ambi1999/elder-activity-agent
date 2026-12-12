@@ -87,6 +87,9 @@ def admin_paths(f) -> list[tuple[str, str]]:
         ("post", f"/admin/households/{h}/delete"),
         ("post", f"/admin/households/{h}/review-signin"),
         ("post", "/admin/families/new"),
+        ("post", f"/admin/households/{h}/limit"),
+        ("get", "/admin/settings"),
+        ("post", "/admin/settings"),
     ]
 
 
@@ -372,7 +375,7 @@ def test_creating_a_family_checks_every_field(migrated_db, setup, notifiers):
         assert re.search(rf'id="f-{field}"[^>]*autofocus', response.text), field
     # The message names the field that is missing, and every problem is listed at once.
     response = client.post("/admin/families/new", data={**good, "household": "", "note": ""})
-    assert "Enter the household name" in response.text and "Please fix these 2" in response.text
+    assert "Enter the name, up to 60 characters" in response.text and "Please fix these 2" in response.text
     assert response.text.count('aria-invalid="true"') == 2
     with migrated_db.connect() as conn:
         assert admin.list_households(conn, "family 5") == []

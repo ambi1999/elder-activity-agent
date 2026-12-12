@@ -54,6 +54,13 @@ def migrated_db(alembic_cfg, test_db_url, monkeypatch):
                 "admin_events"
             )
         )
+        # Back to the defaults migration 0018 sets (ADR 0045).
+        conn.execute(
+            text("""
+                UPDATE admin_settings SET changed_at = NULL, changed_by = NULL, note = NULL,
+                    value = CASE key WHEN 'family_people_limit' THEN 5 ELSE 20 END
+            """)
+        )
     yield engine
     db.reset_engine()
 

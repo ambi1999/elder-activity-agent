@@ -16,7 +16,10 @@ Pages:
     POST /admin/households/{id}/rejoined         undo "left" (it stays stopped until resumed)
     POST /admin/households/{id}/delete           delete it and everything about it (needs its name typed);
                                                  owners are emailed (ADR 0034)
-    GET  /admin/families/new                     form;  POST  create a household, its person (optional) and owner
+    POST /admin/households/{id}/limit            change whether it's a family or a care team, and its people limit
+    GET  /admin/families/new                     form;  POST  create a family or care team, its person (optional)
+                                                 and owner
+    GET  /admin/settings                         the default people limits;  POST saves one (ADR 0045)
 """
 
 from datetime import date, timedelta
@@ -41,6 +44,8 @@ DONE = {
     "left": "Recorded as left and stopped. Its owners have been emailed.",
     "rejoined": "No longer recorded as left. It is still stopped: resume it when it should get alerts again.",
     "deleted": "Household deleted. Its owners have been emailed.",
+    "limit": "Saved. Owners can add people up to the new limit.",
+    "settings": "Saved. New families and care teams start with this limit; existing ones keep theirs.",
 }
 
 
@@ -190,6 +195,35 @@ def admin_paid_until(
     except ValueError as err:
         return _household_page(request, session, household, problems=forms.problem(err))
     return go(f"/admin/households/{household.id}?done=paid")
+
+
+@router.post("/admin/households/{household_id}/limit", response_class=HTMLResponse, include_in_schema=False)
+def admin_limit(
+    request: Request,
+    household_id: str,
+    csrf: str = Form(""),
+    kind: str = Form(""),
+    people_limit: str = Form(""),
+    note: str = Form(""),
+) -> Response:
+    """Change whether it's a family or a care team, and how many people it can look after (ADR 0045)."""
+    found = _household(request, household_id)
+    if isinstance(found, Response):
+        return found
+    session, household = found
+    if (problem := _form_refused(request, session, csrf)) is not None:
+        return problem
+    problems: dict[str, str] = {}
+    forms.check(problems, "kind", lambda: admin.check_kind(kind))
+    forms.check(problems, "people_limit", lambda: admin.check_limit(people_limit))
+    forms.check(problems, "note-limit", lambda: admin.check_note(note))
+    if problems:
+        return _household_page(request, session, household, problems=problems)
+    with db.get_engine().begin() as conn:
+        changed = admin.set_kind_and_limit(
+            conn, household, kind, admin.check_limit(people_limit), note, session.user.email, utc_now()
+        )
+    return go(f"/admin/households/{household.id}?done={'limit' if changed else 'unchanged'}")
 
 
 @router.post("/admin/households/{household_id}/stop", response_class=HTMLResponse, include_in_schema=False)
@@ -413,6 +447,8 @@ def admin_demo(request: Request, csrf: str = Form("")) -> Response:
 def _family_form(**values: str) -> dict[str, str]:
     blank = {
         "household": "",
+        "kind": "family",
+        "people_limit": "",
         "person": "",
         "timezone": TIMEZONES[0],
         "owner_name": "",
@@ -427,7 +463,10 @@ def _family_problems(form: dict[str, str]) -> dict[str, str]:
     """What's wrong with the new-family form, by field id, in the form's order; empty if nothing."""
     problems: dict[str, str] = {}
     if not 1 <= len(form["household"].strip()) <= 60:
-        problems["f-household"] = "Enter the household name, up to 60 characters."
+        problems["f-household"] = "Enter the name, up to 60 characters, such as Smith family or Sunrise Home Care."
+    forms.check(problems, "f-kind", lambda: admin.check_kind(form["kind"]))
+    if form["people_limit"].strip():  # empty: the default for its kind (Admin, Settings)
+        forms.check(problems, "f-people_limit", lambda: admin.check_limit(form["people_limit"]))
     # The person is optional: without one, the owner adds the people they look after after signing in.
     if len(form["person"].strip()) > 60:
         problems["f-person"] = "Shorten the name of the person looked after to 60 characters or fewer."
@@ -452,7 +491,10 @@ def _family_problems(form: dict[str, str]) -> dict[str, str]:
 
 
 def _family_page(request: Request, session: auth.Session, form: dict[str, str], problems: dict[str, str]) -> Response:
+    with db.get_engine().connect() as conn:
+        defaults = admin.default_limits(conn)
     context = {
+        "defaults": {kind: d.value for kind, d in defaults.items()},
         "title": "Create a family",
         "tab": "admin",
         "up": "/admin",
@@ -478,6 +520,8 @@ def admin_family_create(
     background: BackgroundTasks,
     csrf: str = Form(""),
     household: str = Form(""),
+    kind: str = Form("family"),
+    people_limit: str = Form(""),
     person: str = Form(""),
     timezone: str = Form(""),
     owner_name: str = Form(""),
@@ -495,6 +539,8 @@ def admin_family_create(
     settings, now = get_settings(), utc_now()
     form = _family_form(
         household=household,
+        kind=kind,
+        people_limit=people_limit,
         person=person,
         timezone=timezone,
         owner_name=owner_name,
@@ -507,7 +553,9 @@ def admin_family_create(
     try:
         until = _paid_until(paid_until)
         with db.get_engine().begin() as conn:
-            new_household = households.create_household(conn, household.strip())
+            defaults = admin.default_limits(conn)
+            limit = admin.check_limit(people_limit) if people_limit.strip() else defaults[kind].value
+            new_household = households.create_household(conn, household.strip(), kind, limit)
             if person.strip():
                 households.add_person(conn, new_household.id, person.strip(), timezone.strip())
             owner = auth.add_user(conn, owner_email, owner_name.strip())
@@ -532,3 +580,56 @@ def admin_family_create(
     )
     background.add_task(_send, owner.email, message)
     return go(f"/admin/households/{new_household.id}?done=created")
+
+
+# ---------------------------------------------------------------------------
+# Settings: the default people limits (ADR 0045)
+# ---------------------------------------------------------------------------
+
+
+def _settings_page(
+    request: Request, session: auth.Session, notice: str = "", problems: dict[str, str] | None = None
+) -> Response:
+    with db.get_engine().connect() as conn:
+        defaults = admin.default_limits(conn)
+    context = {
+        "title": "Admin settings",
+        "tab": "admin",
+        "up": "/admin",
+        "defaults": defaults,
+        "notice": notice,
+        "problems": problems or {},
+    }
+    return render(request, "admin_settings.html", context, session, status=400 if problems else 200)
+
+
+@router.get("/admin/settings", response_class=HTMLResponse, include_in_schema=False)
+def admin_settings_page(request: Request, done: str = "") -> Response:
+    """The default people limits for new families and care teams."""
+    found = _admin(request)
+    if isinstance(found, Response):
+        return found
+    return _settings_page(request, found, notice=DONE.get(done, ""))
+
+
+@router.post("/admin/settings", response_class=HTMLResponse, include_in_schema=False)
+def admin_settings_save(
+    request: Request, csrf: str = Form(""), kind: str = Form(""), value: str = Form(""), note: str = Form("")
+) -> Response:
+    """Save one default people limit, with a note. Existing families and care teams keep theirs."""
+    found = _admin(request)
+    if isinstance(found, Response):
+        return found
+    session = found
+    if (problem := _form_refused(request, session, csrf)) is not None:
+        return problem
+    if kind not in admin.DEFAULT_KEYS:
+        return _settings_page(request, session, problems={"": "Choose which default to change."})
+    problems: dict[str, str] = {}
+    forms.check(problems, f"value-{kind}", lambda: admin.check_limit(value))
+    forms.check(problems, f"note-{kind}", lambda: admin.check_note(note))
+    if problems:
+        return _settings_page(request, session, problems=problems)
+    with db.get_engine().begin() as conn:
+        admin.set_default_limit(conn, kind, admin.check_limit(value), note, session.user.email, utc_now())
+    return go("/admin/settings?done=settings")

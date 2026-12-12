@@ -35,7 +35,7 @@
 <ul class="list"><li><a class="item" href="/people/{{ a.person.id }}"><span class="grow">{{ a.person.display_name }}'s day</span>{{ icon.chev() }}</a></li></ul>
 <h2>What happened</h2>
 <ul class="timeline">
-  <li>{{ when(a.opened_at, a.person.timezone, now) | capitalize }}: alert opened and sent to the household's contacts</li>
+  <li>{{ when(a.opened_at, a.person.timezone, now) | capitalize }}: alert opened and sent to the {{ a.person.group_word }}'s contacts</li>
   {% if a.acknowledged_at %}<li>{{ when(a.acknowledged_at, a.person.timezone, now) | capitalize }}: {{ a.acknowledged_by }} said they're checking</li>{% endif %}
   {% if a.resolved_at %}<li>{{ when(a.resolved_at, a.person.timezone, now) | capitalize }}: {{ "activity resumed" if a.rule == "inactivity" else "the phone sent data again" }}; alert closed</li>{% endif %}
 </ul>
