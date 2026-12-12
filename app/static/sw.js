@@ -6,7 +6,8 @@
  *   title, body   the words
  *   url           where a tap goes: the alert, or Settings for a test
  *   tag           the alert's id: a newer message about the same alert replaces the older one
- *   urgent        stays on screen until tapped, with a strong vibration (the phone's "urgent" level)
+ *   urgent        a strong vibration, and on computers it stays until clicked (the phone's "urgent" level);
+ *                 Android ignores requireInteraction: the alert stays in the notification list instead
  *   silent        no sound or vibration (the phone's "quiet" level)
  */
 'use strict';

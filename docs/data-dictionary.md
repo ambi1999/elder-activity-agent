@@ -62,7 +62,7 @@ Who is told about a household's alerts, and how (ADR 0026). A contact gets messa
 | `user_id` | uuid | no | For push: the member whose phone this is. They turn it on and off themselves. |
 | `push_p256dh` | text | no | For push: the phone browser's public key, used to encrypt each notification. |
 | `push_auth` | text | no | For push: the phone browser's secret, used with push_p256dh. |
-| `push_level` | text | no | For push: urgent (sound, stays on screen until tapped), normal, or quiet (no sound). |
+| `push_level` | text | no | For push: urgent (sound and a strong vibration, sent as high priority), normal, or quiet (no sound). |
 | `push_label` | text | no | For push: which phone, such as Android or iPhone, so a member with two phones can tell them apart. |
 
 ## alert_deliveries

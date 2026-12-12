@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document version** | 1.16 |
+| **Document version** | 1.17 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
-| **Date** | 2026-12-08 |
+| **Date** | 2026-12-09 |
 | **Owner** | Ambi |
 | **Structure** | Based on ISO/IEC/IEEE 29148:2018, tailored for an agile project; the same conventions as phone-sensor-logger's SRS |
 
@@ -413,7 +413,7 @@ If sending an alert to a contact fails, then the service shall try again at the 
 
 Priority: Must | Release: W1 | Stories: E-1, E-3 | Verification: T, D | Status: Implemented
 
-A signed-in member shall be able to turn on alerts as notifications on their own phone, in Settings, for every household they belong to, and turn them off again. Each phone shall be urgent (sound, stays on screen until tapped), normal or quiet (no sound), urgent by default, and the member shall be able to send it a test. Only a new or repeated "no activity" alert shall be urgent; someone checking, the all clear and phone problems shall arrive as normal. Notifications shall be encrypted for the phone and signed with the site's key, so the push service can't read them (ADR 0043). A phone the push service reports gone shall be forgotten.
+A signed-in member shall be able to turn on alerts as notifications on their own phone, in Settings, for every household they belong to, and turn them off again. Each phone shall be urgent (sound and a strong vibration, sent as high priority; on a computer it stays until clicked), normal or quiet (no sound), urgent by default, and the member shall be able to send it a test. Only a new or repeated "no activity" alert shall be urgent; someone checking, the all clear and phone problems shall arrive as normal. Notifications shall be encrypted for the phone and signed with the site's key, so the push service can't read them (ADR 0043). A phone the push service reports gone shall be forgotten.
 
 *Acceptance criteria*
 
@@ -1427,4 +1427,5 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.13 | 2026-12-06 | EA-FR-RUL-002: using the phone (unlocked, or picked up with the screen on) counts as activity; the screen lighting up by itself doesn't (ADR 0041, protocol 1.2.0) |
 | 1.14 | 2026-12-07 | EA-NFR-USE-001: four looks chosen in Settings, "clear" by default: Inter, larger text, stronger contrast, a solid current tab (ADR 0042) |
 | 1.15 | 2026-12-08 | EA-NFR-USE-001: every form stars the fields that must be filled in, and marks the field with a problem, with a message naming it |
+| 1.17 | 2026-12-09 | EA-FR-ALR-010: urgent described as Android shows it (a sound and a strong vibration; it stays in the notification list, not on screen) |
 | 1.16 | 2026-12-08 | New EA-FR-ALR-010 alerts as phone notifications (web push; urgent, normal or quiet per phone) and EA-FR-ALR-011 the open alert fills the screen (ADR 0043) |

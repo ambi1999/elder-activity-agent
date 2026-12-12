@@ -29,11 +29,12 @@
   <button class="btn" id="push-on" type="button" hidden>Turn on alerts on this phone</button>
   <fieldset id="push-levels" hidden>
     <legend>How should alerts arrive?</legend>
-    <label class="choice"><input type="radio" name="push-level" value="urgent"><span><b>Urgent</b> (recommended)<br><span class="muted small">Sound, and the alert stays on the screen until you tap it.</span></span></label>
+    <label class="choice"><input type="radio" name="push-level" value="urgent"><span><b>Urgent</b> (recommended)<br><span class="muted small">Sound and a strong vibration. It stays in your notifications until you open it.</span></span></label>
     <label class="choice"><input type="radio" name="push-level" value="normal"><span><b>Normal</b><br><span class="muted small">Like a message: a sound, then it goes to your notifications.</span></span></label>
     <label class="choice"><input type="radio" name="push-level" value="quiet"><span><b>Quiet</b><br><span class="muted small">No sound. It waits in your notifications.</span></span></label>
   </fieldset>
   <p class="muted small" id="push-note" hidden>Someone checking, and the all clear, always arrive as normal notifications. Your phone's Do Not Disturb and sound settings still apply. Alerts show the person's name on your lock screen.</p>
+  <p class="muted small" id="push-sound" hidden><b>No sound, or only a small icon at the top?</b> Some phones turn sound and pop-ups off for a new app's notifications. In the phone's <b>Settings</b>, open <b>Notifications</b>, then <b>{{ brand.product.name }}</b> (or <b>Chrome</b>, then this site), and turn on <b>Sound</b>, <b>Vibration</b>, <b>Banners</b> (sometimes called <b>Pop-up</b> or <b>Floating notifications</b>) and <b>Lock screen</b>. If it lists kinds of notification inside, turn them on in each.</p>
   <div class="actions" id="push-actions" hidden>
     <button class="btn secondary" id="push-test" type="button">Send a test</button>
     <button class="btn secondary" id="push-off" type="button">Turn off on this phone</button>
