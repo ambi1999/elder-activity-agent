@@ -298,7 +298,7 @@ def family_detail(conn: Connection, household_id: uuid.UUID) -> FamilyDetail:
         for c in contacts
         if c[1] == "telegram" or (c[1] == "email" and (c[2] or "").lower() not in emails)
     ]
-    phones = conn.execute(
+    phone_rows = conn.execute(
         text("""
             SELECT d.name, p.display_name, d.status, d.last_seen_at, ab.display_name,
                    (SELECT battery_level FROM minute_summary s
@@ -316,7 +316,7 @@ def family_detail(conn: Connection, household_id: uuid.UUID) -> FamilyDetail:
         """),
         {"id": household_id},
     ).scalar_one()
-    return FamilyDetail(members, others, [PhoneDetail(*row) for row in phones], open_alerts)
+    return FamilyDetail(members, others, [PhoneDetail(*row) for row in phone_rows], open_alerts)
 
 
 @dataclass(frozen=True)
