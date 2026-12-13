@@ -193,6 +193,7 @@ Which households a user belongs to, and their role there. A nurse can belong to 
 | `household_id` | uuid | yes | The household. |
 | `role` | text | yes | owner (can change settings, phones, contacts and members) or viewer (can see and acknowledge alerts). |
 | `created_at` | timestamp with time zone | yes | When the user was added to the household. |
+| `invited_by` | uuid | no | Who added them: the admin who created the family, or the owner who invited them. Empty for members from before 13 Dec 2026, or if that user was deleted. |
 
 ## minute_summary
 

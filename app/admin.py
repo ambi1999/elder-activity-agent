@@ -81,6 +81,8 @@ class HouseholdRow:
     demo: bool = False  # sample data for showing the web app; never alerted (ADR 0039)
     kind: str = "family"  # or "care_team" (ADR 0045)
     people_limit: int = 5
+    members: int = 0  # everyone who can sign in for it (ADR 0046)
+    never_signed_in: int = 0  # members who haven't used their invitation yet
 
     @property
     def kind_word(self) -> str:
@@ -130,7 +132,10 @@ def list_households(conn: Connection, search: str = "") -> list[HouseholdRow]:
             SELECT h.id, h.name, h.status, h.paid_until,
                    coalesce(array_agg(DISTINCT p.display_name) FILTER (WHERE p.id IS NOT NULL), '{}'),
                    coalesce(array_agg(DISTINCT u.email) FILTER (WHERE m.role = 'owner'), '{}'),
-                   max(d.last_seen_at), h.left_on, h.demo, h.kind, h.people_limit
+                   max(d.last_seen_at), h.left_on, h.demo, h.kind, h.people_limit,
+                   (SELECT count(*) FROM members mm WHERE mm.household_id = h.id),
+                   (SELECT count(*) FROM members mm JOIN users uu ON uu.id = mm.user_id
+                     WHERE mm.household_id = h.id AND uu.last_signin_at IS NULL)
             FROM households h
             LEFT JOIN people p ON p.household_id = h.id
             LEFT JOIN devices d ON d.person_id = p.id AND d.status = 'active'
@@ -182,6 +187,136 @@ def people_in(conn: Connection, household_id: uuid.UUID) -> list[PersonRow]:
         {"household": household_id},
     ).all()
     return [PersonRow(*row) for row in rows]
+
+
+# ---------------------------------------------------------------------------
+# Everything about one family, for support (ADR 0046): members, how alerts reach
+# them, other contacts and phones. Read-only.
+# ---------------------------------------------------------------------------
+
+RECENT_SIGNIN = timedelta(days=7)
+
+
+@dataclass(frozen=True)
+class MemberDetail:
+    """A member, as the admin's family page shows them.
+
+    Attributes:
+        invited_by: Name and email of who added them, or None if not recorded.
+        email_alerts: "confirmed", "waiting" (to confirm) or None (no email contact with their address).
+        phones: Their phones with notifications on, as (label, level), such as ("Android", "urgent").
+    """
+
+    name: str
+    email: str
+    role: str
+    joined: datetime
+    invited_by: str | None
+    last_signin_at: datetime | None
+    terms_version: str | None
+    terms_accepted_at: datetime | None
+    email_alerts: str | None = None
+    phones: tuple[tuple[str, str], ...] = ()
+
+    def state(self, now: datetime) -> str:
+        """Recent (signed in within 7 days), idle (longer ago) or never: "recent", "idle" or "never"."""
+        if self.last_signin_at is None:
+            return "never"
+        return "recent" if now - self.last_signin_at <= RECENT_SIGNIN else "idle"
+
+
+@dataclass(frozen=True)
+class ContactDetail:
+    """An alert contact who isn't a member (a neighbour by email, a Telegram chat)."""
+
+    name: str
+    channel: str
+    address: str | None  # shown for email only
+    confirmed: bool
+
+
+@dataclass(frozen=True)
+class PhoneDetail:
+    """One of the family's phones (not removed ones)."""
+
+    name: str
+    person: str
+    status: str  # pending or active
+    last_seen_at: datetime | None
+    added_by: str | None
+    battery: float | None  # 0 to 1, from its newest reading
+
+    def state(self, now: datetime, silent_after: timedelta) -> str:
+        """Sending, silent (nothing for longer than ``silent_after``) or pending (not connected yet)."""
+        if self.status == "pending" or self.last_seen_at is None:
+            return "pending"
+        return "sending" if now - self.last_seen_at <= silent_after else "silent"
+
+
+@dataclass(frozen=True)
+class FamilyDetail:
+    """Members, other contacts, phones and open alerts of one family."""
+
+    members: list[MemberDetail]
+    others: list[ContactDetail]
+    phones: list[PhoneDetail]
+    open_alerts: int
+
+
+def family_detail(conn: Connection, household_id: uuid.UUID) -> FamilyDetail:
+    """Everything the admin's family page shows about its members, contacts and phones."""
+    contacts = conn.execute(
+        text("""
+            SELECT display_name, channel, address, confirmed_at IS NOT NULL, user_id, push_level, push_label
+            FROM alert_contacts WHERE household_id = :id ORDER BY created_at
+        """),
+        {"id": household_id},
+    ).all()
+    member_rows = conn.execute(
+        text("""
+            SELECT u.id, u.display_name, u.email, m.role, m.created_at,
+                   CASE WHEN inv.id IS NULL THEN NULL ELSE inv.display_name || ' (' || inv.email || ')' END,
+                   u.last_signin_at, u.terms_version, u.terms_accepted_at
+            FROM members m JOIN users u ON u.id = m.user_id LEFT JOIN users inv ON inv.id = m.invited_by
+            WHERE m.household_id = :id ORDER BY m.role, lower(u.display_name)
+        """),
+        {"id": household_id},
+    ).all()
+    emails = {row[2] for row in member_rows}
+    members = []
+    for user_id, name, email, role, joined, invited_by, last_signin_at, terms_version, terms_at in member_rows:
+        mail = [c for c in contacts if c[1] == "email" and (c[2] or "").lower() == email]
+        email_alerts = None if not mail else ("confirmed" if any(c[3] for c in mail) else "waiting")
+        phones = tuple((c[6] or "phone", c[5]) for c in contacts if c[1] == "push" and c[4] == user_id)
+        members.append(
+            MemberDetail(
+                name, email, role, joined, invited_by, last_signin_at, terms_version, terms_at, email_alerts, phones
+            )
+        )
+    others = [
+        ContactDetail(c[0], c[1], c[2] if c[1] == "email" else None, c[3])
+        for c in contacts
+        if c[1] == "telegram" or (c[1] == "email" and (c[2] or "").lower() not in emails)
+    ]
+    phone_rows = conn.execute(
+        text("""
+            SELECT d.name, p.display_name, d.status, d.last_seen_at, ab.display_name,
+                   (SELECT battery_level FROM minute_summary s
+                     WHERE s.device_id = d.id AND s.battery_at IS NOT NULL ORDER BY s.battery_at DESC LIMIT 1)
+            FROM devices d JOIN people p ON p.id = d.person_id LEFT JOIN users ab ON ab.id = d.added_by
+            WHERE p.household_id = :id AND d.status IN ('active', 'pending')
+            ORDER BY lower(p.display_name), d.created_at
+        """),
+        {"id": household_id},
+    ).all()
+    open_alerts = conn.execute(
+        text("""
+            SELECT count(*) FROM alerts a JOIN people p ON p.id = a.person_id
+            WHERE p.household_id = :id AND a.status IN ('open', 'acknowledged')
+        """),
+        {"id": household_id},
+    ).scalar_one()
+    return FamilyDetail(members, others, [PhoneDetail(*row) for row in phone_rows], open_alerts)
 
 
 @dataclass(frozen=True)

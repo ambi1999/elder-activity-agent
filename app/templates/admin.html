@@ -26,8 +26,8 @@
   {% else %}{% set level, words = "green", "Active" %}{% endif %}
   <li><a class="item" href="/admin/households/{{ h.id }}">
     {{ icon.badge(level, words) }}
-    <span class="grow"><b>{{ h.name }}</b>
-      <small>{{ words }} · {{ h.kind_word }}, {{ h.people | length }} of {{ h.people_limit }} people · {{ h.people | join(", ") or "no person yet" }} · {{ h.owners | join(", ") or "no owner" }}</small>
+    <span class="grow"><b>{{ h.name }}</b>{% if h.never_signed_in %} <span class="chip amber">{{ h.never_signed_in }} never signed in</span>{% endif %}
+      <small>{{ words }} · {{ h.kind_word }}, {{ h.people | length }} of {{ h.people_limit }} people · {{ h.members }} member{{ "" if h.members == 1 else "s" }} · {{ h.people | join(", ") or "no person yet" }} · {{ h.owners | join(", ") or "no owner" }}</small>
       <small>{% if h.left %}Left {{ h.left_on.strftime("%-d %b %Y") }} · delete due {{ h.delete_on(settings).strftime("%-d %b %Y") }}{% elif h.paid_until %}Paid until {{ h.paid_until.strftime("%-d %b %Y") }}{% else %}No paid-until date{% endif %}</small></span>
     {{ icon.chev() }}
   </a></li>

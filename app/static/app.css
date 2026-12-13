@@ -232,3 +232,23 @@ a.chip.on { color: var(--on-primary); background: var(--primary); border-color: 
 .alertfull.red .btn.call { background: transparent; color: #fff; border: 2px solid #fff; }
 .alertfull.amber .btn.call { background: transparent; color: #3D2600; border: 2px solid #3D2600; }
 .btn.call { overflow-wrap: anywhere; }
+
+/* The admin's family page (ADR 0046): tiles at a glance, a card per member, status dots. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); gap: 8px; margin: 4px 0 14px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile b { font-size: 1.6rem; line-height: 1.1; }
+.tile b small { font-size: .9rem; font-weight: 600; color: var(--muted); }
+.tile span { color: var(--muted); font-size: .8rem; font-weight: 600; }
+.tile.amber { background: var(--amber-bg); border-color: var(--amber-line); }
+.tile.amber span { color: var(--amber); }
+.tile.red { background: var(--red-bg); border-color: var(--red-line); }
+.tile.red span, .tile.red b { color: var(--red); }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; display: inline-block; }
+.dot.green { background: var(--green); }
+.dot.amber { background: var(--amber); }
+.dot.grey { background: var(--grey); }
+.mcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 10px; }
+.mcard { margin: 0; min-width: 0; }
+.mhead { display: flex; align-items: center; gap: 10px; }
+.mline { margin: 4px 0 0; overflow-wrap: anywhere; }
+.reach { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
