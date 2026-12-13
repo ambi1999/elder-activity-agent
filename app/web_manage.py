@@ -623,7 +623,7 @@ def member_invite(
             raise forms.FieldError("m-name", "Enter a name up to 60 characters, or leave it empty.")
         with db.get_engine().begin() as conn:
             user = auth.add_user(conn, address, name.strip() or address.split("@")[0])
-            auth.add_member(conn, user.id, person.household_id, role)
+            auth.add_member(conn, user.id, person.household_id, role, invited_by=session.user.id)
             signin = auth.create_signin(conn, user, now, settings, lifetime=settings.web.invite_link_expiry)
             people = [
                 p.display_name

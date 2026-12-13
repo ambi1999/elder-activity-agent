@@ -14,19 +14,64 @@
   <div class="row"><span>Paid until</span><b>{% if household.paid_until %}{{ household.paid_until.strftime("%-d %b %Y") }}{% if household.overdue(today) %} (overdue){% endif %}{% else %}Not recorded{% endif %}</b></div>
 </div>
 
-<h2>People and phones</h2>
+{# ADR 0046: everything about the family at a glance, for support. Read-only. #}
+{% set never = detail.members | selectattr("last_signin_at", "none") | list %}
+{% set silent = [] %}{% for p in detail.phones %}{% if p.state(now, silent_after) != "sending" %}{% set _ = silent.append(p) %}{% endif %}{% endfor %}
+{% set reach = (detail.members | selectattr("email_alerts", "equalto", "confirmed") | list | length)
+   + (detail.members | map(attribute="phones") | map("length") | sum)
+   + (detail.others | selectattr("confirmed") | list | length) %}
+<div class="tiles" aria-label="At a glance">
+  <div class="tile"><b>{{ people | length }}<small> of {{ household.people_limit }}</small></b><span>People</span></div>
+  <div class="tile{{ ' amber' if never }}"><b>{{ detail.members | length }}</b><span>Members{% if never %}<br>{{ never | length }} never signed in{% endif %}</span></div>
+  <div class="tile{{ ' amber' if silent }}"><b>{{ detail.phones | length - silent | length }}<small> of {{ detail.phones | length }}</small></b><span>Phones sending</span></div>
+  <div class="tile{{ ' amber' if not reach }}"><b>{{ reach }}</b><span>Ways alerts reach someone</span></div>
+  <div class="tile{{ ' red' if detail.open_alerts }}"><b>{{ detail.open_alerts }}</b><span>Open alerts</span></div>
+</div>
+
+<h2>People</h2>
 {% if people %}
 <ul class="list">
   {% for p in people %}<li class="item"><span class="grow"><b>{{ p.display_name }}</b><small>{{ p.timezone }} · {{ p.phones }} phone{{ "" if p.phones == 1 else "s" }}{% if p.last_data_at %} · last data {{ ago(p.last_data_at, now) }}{% endif %}</small></span></li>{% endfor %}
 </ul>
 {% else %}<div class="card empty">Nobody added yet. The owner adds the people they look after after signing in.</div>{% endif %}
 
-<h2>Members</h2>
-{% if members %}
+<h2>Phones</h2>
+{% if detail.phones %}
 <ul class="list">
-  {% for m in members %}<li class="item"><span class="grow"><b>{{ m.user.display_name }}</b><small>{{ m.user.email }} · {{ m.role }}</small></span></li>{% endfor %}
+  {% for p in detail.phones %}{% set st = p.state(now, silent_after) %}
+  <li class="item"><span class="dot {{ {'sending': 'green', 'silent': 'amber', 'pending': 'grey'}[st] }}" aria-hidden="true"></span>
+    <span class="grow"><b>{{ p.name }}</b> <span class="muted small">for {{ p.person }}</span>
+      <small>{% if st == "pending" %}Not connected yet{% elif st == "silent" %}Silent: last sent {{ ago(p.last_seen_at, now) }}{% else %}Sending: last sent {{ ago(p.last_seen_at, now) }}{% endif %}{% if p.battery is not none %} · battery {{ (p.battery * 100) | round | int }}%{% endif %} · added by {{ p.added_by or "not recorded" }}</small></span></li>
+  {% endfor %}
 </ul>
+{% else %}<div class="card empty">No phones yet.</div>{% endif %}
+
+<h2>Members</h2>
+{% if detail.members %}
+<div class="mcards">
+  {% for m in detail.members %}{% set st = m.state(now) %}
+  <div class="card mcard">
+    <div class="mhead"><span class="dot {{ {'recent': 'green', 'idle': 'grey', 'never': 'amber'}[st] }}" aria-hidden="true"></span>
+      <b class="grow">{{ m.name }}</b><span class="chip none">{{ m.role | capitalize }}</span></div>
+    <p class="muted small mline">{{ m.email }}</p>
+    <p class="small mline">Joined {{ m.joined.strftime("%-d %b %Y") }} · invited by {{ m.invited_by or "not recorded" }}</p>
+    <p class="small mline">{% if st == "never" %}<span class="warntext">Never signed in</span> (invited {{ ago(m.joined, now) }}){% else %}Last signed in {{ ago(m.last_signin_at, now) }}{% endif %}
+      · {% if m.terms_version == terms_version %}agreed to the terms {{ m.terms_accepted_at.strftime("%-d %b %Y") }}{% elif m.terms_version %}<span class="warntext">agreed to older terms</span>{% else %}hasn't agreed to the terms yet{% endif %}</p>
+    <p class="small mline reach"><span class="label">Alerts:</span>
+      {% if m.email_alerts == "confirmed" %}<span class="chip green">✓ Email</span>{% elif m.email_alerts == "waiting" %}<span class="chip amber">Email, not confirmed</span>{% else %}<span class="chip none">No email</span>{% endif %}
+      {% for label, level in m.phones %}<span class="chip green">✓ {{ label }}, {{ level }}</span>{% else %}<span class="chip none">No phone notifications</span>{% endfor %}</p>
+  </div>
+  {% endfor %}
+</div>
 {% else %}<div class="card empty">No members.</div>{% endif %}
+
+{% if detail.others %}
+<h2>Other alert contacts</h2>
+<ul class="list">
+  {% for c in detail.others %}<li class="item"><span class="dot {{ 'green' if c.confirmed else 'amber' }}" aria-hidden="true"></span>
+    <span class="grow"><b>{{ c.name }}</b><small>{{ "Email" if c.channel == "email" else "Telegram" }}{% if c.address %} · {{ c.address }}{% endif %} · {{ "confirmed" if c.confirmed else "not confirmed yet" }} · not a member</small></span></li>{% endfor %}
+</ul>
+{% endif %}
 
 <h2>Kind and people limit</h2>
 {# ADR 0045: a family or a care team; how many people the owners can add. A lower limit removes nobody. #}

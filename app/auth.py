@@ -106,8 +106,18 @@ def add_user(conn: Connection, email: str, display_name: str) -> User:
     return User(*row)
 
 
-def add_member(conn: Connection, user_id: uuid.UUID, household_id: uuid.UUID, role: str) -> None:
+def add_member(
+    conn: Connection, user_id: uuid.UUID, household_id: uuid.UUID, role: str, invited_by: uuid.UUID | None = None
+) -> None:
     """Make a user a member of a household, or change their role there.
+
+    Args:
+        conn: The connection; the caller commits.
+        user_id: The user.
+        household_id: The household.
+        role: "owner" or "viewer".
+        invited_by: Who added them (the admin, or an owner), shown on the admin's family page (ADR 0046).
+            A role change keeps who first invited them.
 
     Raises:
         ValueError: If the role isn't "owner" or "viewer".
@@ -116,10 +126,10 @@ def add_member(conn: Connection, user_id: uuid.UUID, household_id: uuid.UUID, ro
         raise ValueError(f"A role must be one of {', '.join(ROLES)}.")
     conn.execute(
         text("""
-            INSERT INTO members (user_id, household_id, role) VALUES (:user, :household, :role)
+            INSERT INTO members (user_id, household_id, role, invited_by) VALUES (:user, :household, :role, :by)
             ON CONFLICT (user_id, household_id) DO UPDATE SET role = EXCLUDED.role
         """),
-        {"user": user_id, "household": household_id, "role": role},
+        {"user": user_id, "household": household_id, "role": role, "by": invited_by},
     )
 
 

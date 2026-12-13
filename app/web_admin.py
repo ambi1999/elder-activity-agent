@@ -27,7 +27,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
-from app import admin, auth, db, demo, forms, households, messages
+from app import admin, auth, db, demo, forms, households, legal, messages
 from app.brand import get_brand
 from app.settings import get_settings
 from app.web import go, not_found, parse_id, refused, render, same_site, session_for, utc_now
@@ -149,6 +149,7 @@ def _household_page(
     with db.get_engine().connect() as conn:
         people = admin.people_in(conn, household.id)
         members = auth.list_members(conn, household.id)
+        detail = admin.family_detail(conn, household.id)
         events = admin.history(conn, household.id)
     context = {
         "title": household.name,
@@ -157,6 +158,9 @@ def _household_page(
         "household": household,
         "people": people,
         "members": members,
+        "detail": detail,
+        "silent_after": timedelta(hours=get_settings().alerts.default_silent_hours),
+        "terms_version": legal.TERMS_VERSION,
         "events": events,
         "today": _today(),
         "now": utc_now(),
@@ -559,7 +563,7 @@ def admin_family_create(
             if person.strip():
                 households.add_person(conn, new_household.id, person.strip(), timezone.strip())
             owner = auth.add_user(conn, owner_email, owner_name.strip())
-            auth.add_member(conn, owner.id, new_household.id, "owner")
+            auth.add_member(conn, owner.id, new_household.id, "owner", invited_by=session.user.id)
             row = admin.find_household(conn, new_household.id)
             if row is None:  # just created in this transaction, so never expected
                 raise RuntimeError("New household not found")

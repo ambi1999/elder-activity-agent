@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Document version** | 1.19 |
+| **Document version** | 1.20 |
 | **Status** | Working version (W1) implemented; Phases 2 to 5, billing and reviews, and care teams are a baseline that will be refined |
 | **Date** | 2026-12-13 |
 | **Owner** | Ambi |
@@ -1165,6 +1165,12 @@ Priority: Should | Release: W1 | Stories: - | Verification: T | Status: Implemen
 
 Admin, Settings shall let the admin change the default people limit for new families (5 at first) and new care teams (20 at first), with a note; existing families keep their own (ADR 0045).
 
+#### EA-FR-ADM-014 Everything about a family, for support
+
+Priority: Should | Release: W1 | Stories: - | Verification: T | Status: Implemented
+
+A family's admin page shall show, at a glance, tiles for its people (of its limit), members (and how many never signed in), phones sending, the ways alerts reach someone and open alerts; a card per member with their role, when they joined and who invited them, when they last signed in, whether they agreed to the current terms, and how alerts reach them (email confirmed or not, phones with notifications and their level); alert contacts who aren't members; and each phone with when it last sent, its battery and who added it. The admin list shall show each family's member count and flag members who never signed in. Who invited each member is recorded from 13 December 2026 (ADR 0046).
+
 ### 3.19 Terms, privacy and notices (LEG)
 
 Before the paid pilot, every user agrees to plain-English terms and a privacy policy, and every page and email says the service isn't an emergency service (ADR 0033). The words are a draft that a lawyer reviews before real customers.
@@ -1485,6 +1491,7 @@ All traffic is HTTPS. Times on the wire are UTC; pages and messages show the per
 | 1.13 | 2026-12-06 | EA-FR-RUL-002: using the phone (unlocked, or picked up with the screen on) counts as activity; the screen lighting up by itself doesn't (ADR 0041, protocol 1.2.0) |
 | 1.14 | 2026-12-07 | EA-NFR-USE-001: four looks chosen in Settings, "clear" by default: Inter, larger text, stronger contrast, a solid current tab (ADR 0042) |
 | 1.15 | 2026-12-08 | EA-NFR-USE-001: every form stars the fields that must be filled in, and marks the field with a problem, with a message naming it |
+| 1.20 | 2026-12-13 | New EA-FR-ADM-014: everything about a family on its admin page, for support (ADR 0046) |
 | 1.19 | 2026-12-13 | New EA-FR-HH-013 (a family or a care team), EA-FR-HH-014 (people limit), EA-FR-ADM-012 and EA-FR-ADM-013 (the admin sets them, and the defaults); EA-FR-MAN-006: people are added only to a family you own (ADR 0045) |
 | 1.18 | 2026-12-13 | New EA-FR-HH-011 (a family without a person yet), EA-FR-HH-012 (Details and a number to call) and EA-FR-ALR-012 (call from the alert) (ADR 0044) |
 | 1.17 | 2026-12-09 | EA-FR-ALR-010: urgent described as Android shows it (a sound and a strong vibration; it stays in the notification list, not on screen) |
